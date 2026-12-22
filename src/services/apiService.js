@@ -222,7 +222,7 @@ export async function fetchSmartReplies({
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000); // 12s timeout
+    const timeoutId = setTimeout(() => controller.abort(), 35000); // 35s timeout for Render wakeup + AI
 
     const response = await fetch(`${API_BASE}/replies/generate`, {
       method: 'POST',
@@ -326,7 +326,7 @@ export async function explainIncomingMessageApi({ incomingMessage, tone = 'profe
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    const timeoutId = setTimeout(() => controller.abort(), 25000);
 
     const response = await fetch(`${API_BASE}/replies/explain`, {
       method: 'POST',
@@ -374,7 +374,7 @@ export async function tweakReplyApi({
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    const timeoutId = setTimeout(() => controller.abort(), 25000);
 
     const response = await fetch(`${API_BASE}/replies/tweak`, {
       method: 'POST',

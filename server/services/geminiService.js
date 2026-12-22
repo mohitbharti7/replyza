@@ -347,8 +347,8 @@ ${userIntent ? `What I want to convey or say in response: "${userIntent}"` : 'I 
 Draft the 3 best reply options now.
 `;
 
-  // Multi-model resilience: try candidate models with fallback
-  const candidateModels = ['gemini-3-flash-preview', 'gemini-3.8-flash'];
+  // Multi-model resilience: ultra-fast primary model with preview backup
+  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview'];
 
   for (const modelName of candidateModels) {
     try {
@@ -412,10 +412,10 @@ Return raw JSON only, no markdown formatting.
 
   const userPrompt = `Message to decode: "${incomingMessage.trim()}"`;
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (const modelName of ['gemini-3.1-flash-lite', 'gemini-3-flash-preview']) {
     try {
       const model = client.getGenerativeModel({
-        model: 'gemini-3-flash-preview',
+        model: modelName,
         systemInstruction,
         generationConfig: { responseMimeType: 'application/json' }
       });
@@ -425,11 +425,7 @@ Return raw JSON only, no markdown formatting.
       const cleanJson = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       return JSON.parse(cleanJson);
     } catch (err) {
-      if (attempt === 0 && (err.message?.includes('503') || err.message?.includes('high demand'))) {
-        await new Promise(r => setTimeout(r, 600));
-        continue;
-      }
-      console.warn('[GeminiService] explainIncomingMessage error:', err.message);
+      console.warn(`[GeminiService] explainIncomingMessage (${modelName}) error:`, err.message);
     }
   }
 
