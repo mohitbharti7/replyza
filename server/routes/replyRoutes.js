@@ -15,6 +15,7 @@ const router = Router();
 const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
 const ALLOWED_TWEAK_TYPES = new Set(['shorter', 'spicier', 'polite', 'desi']);
 const ALLOWED_RELATIONSHIPS = new Set(['crush', 'friend', 'work', 'ex', 'family']);
+const ALLOWED_PSYCH_TONES = new Set(['auto', 'funny', 'roast', 'professional', 'flirty', 'friendly']);
 const safeStr = (v, fallback = '', maxLen = 40) =>
   typeof v === 'string' ? v.trim().slice(0, maxLen) : fallback;
 
@@ -326,7 +327,9 @@ router.post('/psychology', aiGenerationLimiter, optionalAuth, dailyIpAiLimiter, 
       imageBase64 = '',
       mimeType = 'image/png',
       relationship = 'crush',
-      language = 'hi_latn'
+      language = 'hi_latn',
+      replyTone = 'auto',
+      userIntent = ''
     } = req.body || {};
 
     const hasText = typeof messagesText === 'string' && messagesText.trim().length > 0;
@@ -373,6 +376,10 @@ router.post('/psychology', aiGenerationLimiter, optionalAuth, dailyIpAiLimiter, 
     const cleanRel = typeof relationship === 'string' && ALLOWED_RELATIONSHIPS.has(relationship)
       ? relationship
       : 'crush';
+    const cleanTone = typeof replyTone === 'string' && ALLOWED_PSYCH_TONES.has(replyTone)
+      ? replyTone
+      : 'auto';
+    const cleanIntent = typeof userIntent === 'string' ? userIntent.trim().slice(0, 1000) : '';
     const cleanLang = safeStr(language, 'hi_latn', 20);
     const cleanMime = typeof mimeType === 'string' && ALLOWED_IMAGE_MIMES.has(mimeType.toLowerCase())
       ? mimeType.toLowerCase()
@@ -383,7 +390,9 @@ router.post('/psychology', aiGenerationLimiter, optionalAuth, dailyIpAiLimiter, 
       imageBase64: hasImage ? imageBase64.trim() : '',
       mimeType: cleanMime,
       relationship: cleanRel,
-      language: cleanLang
+      language: cleanLang,
+      replyTone: cleanTone,
+      userIntent: cleanIntent
     });
 
     return res.json({

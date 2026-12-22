@@ -545,7 +545,9 @@ export async function analyzePsychologyApi({
   imageBase64 = '',
   mimeType = 'image/png',
   relationship = 'crush',
-  language = 'hi_latn'
+  language = 'hi_latn',
+  replyTone = 'auto',
+  userIntent = ''
 }) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 25000);
@@ -559,7 +561,9 @@ export async function analyzePsychologyApi({
         imageBase64,
         mimeType,
         relationship,
-        language
+        language,
+        replyTone,
+        userIntent: userIntent ? maskSensitivePii(userIntent) : ''
       }),
       signal: controller.signal
     });

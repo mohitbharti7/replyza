@@ -18,9 +18,18 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { SUPPORTED_REPLY_LANGUAGES } from '../services/messageService';
-import { analyzePsychologyApi, fetchWorkspaceApi, saveWorkspacePsychologyApi } from '../services/apiService';
+import { analyzePsychologyApi, fetchSmartReplies, fetchWorkspaceApi, saveWorkspacePsychologyApi } from '../services/apiService';
 import { useAuth } from '../context/AuthContext';
 import VoiceMicButton from './VoiceMicButton';
+
+const PSYCH_REPLY_TONES = [
+  { id: 'auto', label: '🎯 Smart Auto' },
+  { id: 'funny', label: '😂 Funny' },
+  { id: 'roast', label: '🔥 Roast / Kalesh' },
+  { id: 'professional', label: '💼 Professional' },
+  { id: 'flirty', label: '💖 Flirty' },
+  { id: 'friendly', label: '🤝 Friendly' }
+];
 
 const RELATIONSHIPS = [
   { id: 'crush', label: '💖 Crush / Dating' },
@@ -94,7 +103,10 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
   const [screenshotImage, setScreenshotImage] = useState(null);
   const [screenshotMime, setScreenshotMime] = useState('image/png');
   const [language, setLanguage] = useState('hi_latn');
+  const [replyTone, setReplyTone] = useState('auto');
+  const [userIntent, setUserIntent] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isRedrafting, setIsRedrafting] = useState(false);
   const [report, setReport] = useState(null);
   const [copiedIdx, setCopiedIdx] = useState(null);
   const fileInputRef = useRef(null);
@@ -108,6 +120,8 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
       if (saved.relationship) setRelationship(saved.relationship);
       if (typeof saved.messagesText === 'string') setMessagesText(saved.messagesText);
       if (saved.language) setLanguage(saved.language);
+      if (saved.replyTone) setReplyTone(saved.replyTone);
+      if (typeof saved.userIntent === 'string') setUserIntent(saved.userIntent);
       if (saved.report) setReport(saved.report);
     });
     return () => { mounted = false; };
@@ -169,7 +183,9 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
         imageBase64: inputMode === 'screenshot' ? screenshotImage : '',
         mimeType: screenshotMime,
         relationship: activeRel,
-        language
+        language,
+        replyTone,
+        userIntent: userIntent.trim()
       });
       setReport(data);
       refreshCreditsFromBackend?.();
@@ -178,6 +194,8 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
           relationship: activeRel,
           messagesText: activeText.trim() || data?.detectedMessage || '',
           language,
+          replyTone,
+          userIntent: userIntent.trim(),
           report: data
         });
       }
@@ -190,6 +208,64 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
       }
     } finally {
       setIsAnalyzing(false);
+    }
+  };
+
+  // Live re-draft of replies inside Mind Reader when switching style (Funny / Roast / Professional) or tapping a Talking Point idea
+  const handleRedraftReplies = async (nextTone = replyTone, customPoint = null) => {
+    if (!report) return;
+    const toneToUse = nextTone || 'auto';
+    const pointToUse = customPoint !== null ? customPoint : userIntent.trim();
+    setReplyTone(toneToUse);
+    if (customPoint !== null) setUserIntent(customPoint);
+
+    const mappedTone =
+      toneToUse === 'roast'
+        ? 'kalesh'
+        : toneToUse === 'auto'
+        ? (relationship === 'work' ? 'professional' : relationship === 'crush' ? 'flirty' : 'friendly')
+        : toneToUse;
+
+    setIsRedrafting(true);
+    try {
+      const incoming = report.detectedMessage || messagesText.trim() || 'Reply based on psychology context';
+      const intentPrompt = pointToUse
+        ? `${pointToUse} (Mindset context: ${report.mindsetTag || ''})`
+        : (report.bestMove || 'Craft the best reply for this situation');
+
+      const replies = await fetchSmartReplies({
+        incomingMessage: incoming,
+        userIntent: intentPrompt,
+        tone: mappedTone,
+        language,
+        regionalVibe: 'delhi',
+        textStyle: mappedTone === 'professional' ? 'clean' : 'natural_slang'
+      });
+
+      if (Array.isArray(replies) && replies.length > 0) {
+        const updatedReport = { ...report, recommendedReplies: replies };
+        setReport(updatedReport);
+        refreshCreditsFromBackend?.();
+        if (!privateMode) {
+          saveWorkspacePsychologyApi({
+            relationship,
+            messagesText: messagesText.trim() || report.detectedMessage || '',
+            language,
+            replyTone: toneToUse,
+            userIntent: pointToUse,
+            report: updatedReport
+          });
+        }
+        if (triggerToast) {
+          const label = PSYCH_REPLY_TONES.find(t => t.id === toneToUse)?.label || toneToUse;
+          triggerToast(`Updated replies in ${label} style! ✨`);
+        }
+      }
+    } catch (err) {
+      if (err?.limitReached) openLimitModal?.();
+      if (triggerToast) triggerToast(err.message || 'Could not update replies right now.');
+    } finally {
+      setIsRedrafting(false);
     }
   };
 
@@ -458,6 +534,55 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
           </div>
         )}
 
+        {/* Step 2.5: Optional User Intent + Reply Style Selector */}
+        <div style={{ marginBottom: '12px' }}>
+          <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#E2E8F0', marginBottom: '6px' }}>
+            3. Reply kis style me chahiye? <span style={{ color: '#94A3B8', fontWeight: 400 }}>(Funny, Roast, Professional...)</span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+            {PSYCH_REPLY_TONES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setReplyTone(t.id)}
+                style={{
+                  padding: '5px 11px',
+                  borderRadius: '9999px',
+                  border: replyTone === t.id
+                    ? (t.id === 'roast' ? '1px solid #EF4444' : '1px solid #A855F7')
+                    : '1px solid rgba(148, 163, 184, 0.2)',
+                  background: replyTone === t.id
+                    ? (t.id === 'roast' ? 'rgba(239, 68, 68, 0.24)' : 'rgba(168, 85, 247, 0.24)')
+                    : 'rgba(15, 23, 42, 0.6)',
+                  color: replyTone === t.id ? '#FFFFFF' : '#CBD5E1',
+                  fontSize: '0.76rem',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <input
+            type="text"
+            value={userIntent}
+            onChange={(e) => setUserIntent(e.target.value)}
+            placeholder="Optional: Aap kya baat bolna chahte ho? (khaali chhodne par AI khud suggest karega ki kya bolna chahiye!)"
+            style={{
+              width: '100%',
+              padding: '9px 12px',
+              borderRadius: '10px',
+              border: '1px solid rgba(148, 163, 184, 0.2)',
+              background: 'rgba(2, 6, 23, 0.55)',
+              color: '#F8FAFC',
+              fontSize: '0.82rem',
+              outline: 'none'
+            }}
+          />
+        </div>
+
         <div style={{
           marginBottom: '12px',
           display: 'flex',
@@ -630,12 +755,74 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
               </div>
             )}
 
-            {/* 3 Strategic Replies */}
+            {/* What Should I Say? (Clickable AI Talking-Point Suggestions) */}
+            {Array.isArray(report.whatToSayIdeas) && report.whatToSayIdeas.length > 0 && (
+              <div style={{
+                background: 'rgba(245, 158, 11, 0.08)',
+                border: '1px solid rgba(245, 158, 11, 0.3)',
+                borderRadius: '12px',
+                padding: '13px 15px'
+              }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#FDE68A', marginBottom: '8px' }}>
+                  💬 Aapko Kya Baat Bolni Chahiye? <span style={{ fontWeight: 400, color: '#CBD5E1', fontSize: '0.76rem' }}>(Kisi bhi point par click karke us par reply banayein)</span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  {report.whatToSayIdeas.map((idea, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      disabled={isRedrafting}
+                      onClick={() => handleRedraftReplies(replyTone, idea)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '7px 12px',
+                        borderRadius: '10px',
+                        border: userIntent === idea ? '1px solid #FBBF24' : '1px solid rgba(245, 158, 11, 0.28)',
+                        background: userIntent === idea ? 'rgba(245, 158, 11, 0.22)' : 'rgba(15, 23, 42, 0.72)',
+                        color: '#FEF3C7',
+                        fontSize: '0.79rem',
+                        fontWeight: 600,
+                        cursor: isRedrafting ? 'wait' : 'pointer'
+                      }}
+                    >
+                      💡 {idea}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 3 Strategic Replies + Instant Style Switcher */}
             {Array.isArray(report.recommendedReplies) && report.recommendedReplies.length > 0 && (
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px', fontSize: '0.9rem', fontWeight: 700, color: '#FFFFFF' }}>
-                  <Sparkles size={15} color="#10B981" />
-                  <span>Is Psychology Ke Hisaab Se 3 Best Replies:</span>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.9rem', fontWeight: 700, color: '#FFFFFF' }}>
+                    <Sparkles size={15} color="#10B981" />
+                    <span>{isRedrafting ? 'Updating replies in selected style... ✨' : 'Is Psychology Ke Hisaab Se 3 Best Replies:'}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                    {PSYCH_REPLY_TONES.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        disabled={isRedrafting}
+                        onClick={() => handleRedraftReplies(t.id)}
+                        style={{
+                          padding: '4px 9px',
+                          borderRadius: '9999px',
+                          border: replyTone === t.id ? '1px solid #38BDF8' : '1px solid rgba(148, 163, 184, 0.2)',
+                          background: replyTone === t.id ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.65)',
+                          color: replyTone === t.id ? '#FFFFFF' : '#CBD5E1',
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          cursor: isRedrafting ? 'wait' : 'pointer'
+                        }}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="simple-replies-list">

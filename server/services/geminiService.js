@@ -707,7 +707,9 @@ export async function analyzeChatPsychologyWithGemini({
   imageBase64 = '',
   mimeType = 'image/png',
   relationship = 'crush',
-  language = 'hi_latn'
+  language = 'hi_latn',
+  replyTone = 'auto',
+  userIntent = ''
 }) {
   const client = getGeminiClient();
 
@@ -721,12 +723,22 @@ export async function analyzeChatPsychologyWithGemini({
 
   const relLabel = relationshipDescriptions[relationship] || relationshipDescriptions.crush;
 
+  const toneInstructions = {
+    auto: 'Craft the 3 recommendedReplies around your smartest psychological bestMove strategy.',
+    funny: 'Craft ALL 3 recommendedReplies in a FUNNY, witty, lighthearted, banter-filled style that makes them smile/laugh while fitting the psychology.',
+    roast: 'Craft ALL 3 recommendedReplies in a SAVAGE ROAST / KALESH comeback style — witty desi burns, sharp sarcasm, or confident mic-drops without crossing into hate speech.',
+    professional: 'Craft ALL 3 recommendedReplies in a POLITE, CRISP, PROFESSIONAL workplace-appropriate style that stays respectful, clear, and firm.',
+    flirty: 'Craft ALL 3 recommendedReplies in a CHARMING, FLIRTY, playful chemistry style.',
+    friendly: 'Craft ALL 3 recommendedReplies in a WARM, CHILL, FRIENDLY casual style.'
+  };
+  const replyToneRule = toneInstructions[replyTone] || toneInstructions.auto;
+
   const explanationLangRule =
     language === 'en'
-      ? 'Write hiddenIntent, greenFlags, redFlags, bestMove, and recommendedReplies in clear, natural English.'
+      ? 'Write hiddenIntent, greenFlags, redFlags, bestMove, whatToSayIdeas, and recommendedReplies in clear, natural English.'
       : language === 'hi'
-      ? 'Write hiddenIntent, greenFlags, redFlags, bestMove in simple Hindi (Devanagari), and recommendedReplies in natural Hindi.'
-      : 'Write hiddenIntent, greenFlags, redFlags, bestMove in crystal-clear conversational Hinglish (Roman Hindi + English mix) that any Indian user easily understands, and recommendedReplies in natural Hinglish.';
+      ? 'Write hiddenIntent, greenFlags, redFlags, bestMove, and whatToSayIdeas in simple Hindi (Devanagari), and recommendedReplies in natural Hindi.'
+      : 'Write hiddenIntent, greenFlags, redFlags, bestMove, and whatToSayIdeas in crystal-clear conversational Hinglish (Roman Hindi + English mix) that any Indian user easily understands, and recommendedReplies in natural Hinglish.';
 
   const clampScore = (val, fallback = 50) => {
     const n = Number(val);
@@ -753,10 +765,22 @@ export async function analyzeChatPsychologyWithGemini({
       language === 'en'
         ? 'Match their energy: reply calmly, stay confident, and do not double-text.'
         : 'Unki energy match karo: calm aur confident short reply do, aur double-text bilkul mat karo.',
+    whatToSayIdeas:
+      language === 'en'
+        ? [
+            'Acknowledge calmly without sounding desperate',
+            'Keep the ball in their court with a light question',
+            'Shift lightly to a casual topic or plan'
+          ]
+        : [
+            'Over-explain kiye bina chill aur confident baat bolo',
+            'Unke upar chhod do: kab free ho ya kya plan h pucho',
+            'Mood halka rakhne ke liye thoda playful ya witty angle lo'
+          ],
     recommendedReplies: [
       {
         text: language === 'en' ? 'Sounds good, let me know once you are sure!' : 'Sahi h, jab confirm ho bta dena!',
-        tag: 'Unbothered & Cool',
+        tag: replyTone === 'roast' ? 'Cool Burn 🔥' : replyTone === 'professional' ? 'Crisp & Polite 💼' : 'Unbothered & Cool',
         meaning: 'Matlab: Main chill hu, tum apne hisaab se confirm kar lena.'
       },
       {
@@ -785,7 +809,9 @@ IMPORTANT GUIDELINES:
 1. Relationship context: ${relLabel}. Interpret wording strictly through this relationship lens.
 2. Be insightful, realistic, practical, and empathetic — point out concrete clues in their phrasing, punctuation, length, delays/excuses, or tone (do NOT sound like fortune-telling or fake astrology).
 3. ${explanationLangRule}
-4. Return STRICT VALID JSON object ONLY (no markdown fences) with these exact fields:
+4. Reply Style Requirement: ${replyToneRule}
+${userIntent ? `5. User Intent Requirement: The user specifically wants to convey/say: "${userIntent.trim()}". ALL 3 recommendedReplies must incorporate this intent naturally while matching the requested reply style.` : ''}
+6. Return STRICT VALID JSON object ONLY (no markdown fences) with these exact fields:
    - "detectedMessage": short summary or exact latest incoming message from them (string)
    - "mindsetTag": short 2-4 word label with 1 emoji (e.g., "Testing Your Patience 🧐", "Warm & Genuinely Interested 💖", "Low-Effort Breadcrumbing 💀", "Guarded / Defensive 🛡️", "Urgent & Task-Focused 💼")
    - "hiddenIntent": 2-3 clear sentences explaining what is likely going on in their mind and why they phrased it this way.
@@ -793,7 +819,8 @@ IMPORTANT GUIDELINES:
    - "greenFlags": array of 2-3 concise positive signals spotted (strings)
    - "redFlags": array of 2-3 concise watch-out / negative signals spotted (strings)
    - "bestMove": 1-2 actionable sentences on the smartest psychological move (timing, energy matching, what to avoid).
-   - "recommendedReplies": array of 3 objects, each with { "text": "...", "tag": "...", "meaning": "Matlab: ..." }, designed specifically around your "bestMove" strategy!
+   - "whatToSayIdeas": array of 3 short, specific talking-point ideas telling the user WHAT they should talk about or say next (e.g., "Unki busy line pe lightly tease karo", "Weekend ka exact plan puch lo", "Calmly timeline confirm kar do"). Each item 5-12 words max.
+   - "recommendedReplies": array of 3 objects, each with { "text": "...", "tag": "...", "meaning": "Matlab: ..." }, strictly matching the Reply Style (${replyTone})!
 `;
 
   const hasImage = Boolean(imageBase64 && imageBase64.trim());
@@ -811,10 +838,12 @@ IMPORTANT GUIDELINES:
   const promptText = `
 Analyze the other person's psychology and hidden mindset in this ${relLabel} chat.
 ${messagesText ? `Messages / Context:\n"${messagesText.trim()}"` : 'Examine the attached chat screenshot carefully (focus on what the OTHER person wrote).'}
+${userIntent ? `User wants to convey: "${userIntent.trim()}"` : ''}
+Requested reply style: ${replyTone}.
 Return the complete JSON Mind Reader report now.
 `;
 
-  const candidateModels = ['gemini-3-flash-preview', 'gemini-3.8-flash'];
+  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview'];
   for (const modelName of candidateModels) {
     try {
       const model = client.getGenerativeModel({
@@ -846,6 +875,7 @@ Return the complete JSON Mind Reader report now.
           greenFlags: Array.isArray(parsed.greenFlags) ? parsed.greenFlags.slice(0, 3) : [],
           redFlags: Array.isArray(parsed.redFlags) ? parsed.redFlags.slice(0, 3) : [],
           bestMove: parsed.bestMove || '',
+          whatToSayIdeas: Array.isArray(parsed.whatToSayIdeas) ? parsed.whatToSayIdeas.slice(0, 3).map(String) : [],
           recommendedReplies: Array.isArray(parsed.recommendedReplies)
             ? parsed.recommendedReplies.slice(0, 3).map(r => ({
                 text: applyChatContractions(r.text || '', language, 'natural_slang'),

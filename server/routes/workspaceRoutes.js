@@ -122,7 +122,7 @@ router.put('/chats', optionalAuth, async (req, res) => {
  */
 router.put('/psychology', optionalAuth, async (req, res) => {
   try {
-    const { relationship, messagesText, language, report } = req.body || {};
+    const { relationship, messagesText, language, replyTone, userIntent, report } = req.body || {};
     await saveWorkspacePartial({
       userId: req.user?.id,
       clientId: req.user ? null : req.clientId,
@@ -131,6 +131,8 @@ router.put('/psychology', optionalAuth, async (req, res) => {
           relationship: safeStr(relationship, 'crush', 30),
           messagesText: safeStr(messagesText, '', 3500),
           language: safeStr(language, 'hi_latn', 20),
+          replyTone: safeStr(replyTone, 'auto', 30),
+          userIntent: safeStr(userIntent, '', 1000),
           report: report && typeof report === 'object' ? report : null,
           updatedAt: new Date().toISOString()
         }
