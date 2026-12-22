@@ -1,5 +1,5 @@
 // Replyza Service Worker — Offline Shell Caching & Android Web Share Target
-const CACHE_NAME = 'replyza-shell-v1';
+const CACHE_NAME = 'replyza-shell-v2';
 const SHARE_CACHE_NAME = 'replyza-share-v1';
 const SHARE_PAYLOAD_KEY = '/_shared-payload.json';
 const SHARE_IMAGE_KEY = '/_shared-image';

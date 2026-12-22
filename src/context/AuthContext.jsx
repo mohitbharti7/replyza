@@ -22,9 +22,14 @@ function getTodayString() {
 }
 
 export function AuthProvider({ children }) {
-  // 1. User profile state
+  // 1. User profile state (require a real JWT token so stale/simulated sessions auto-clear)
   const [user, setUser] = useState(() => {
     try {
+      const token = localStorage.getItem('replyza_token');
+      if (!token) {
+        localStorage.removeItem('replyza_user');
+        return null;
+      }
       const saved = localStorage.getItem('replyza_user');
       return saved ? JSON.parse(saved) : null;
     } catch {
@@ -168,7 +173,7 @@ export function AuthProvider({ children }) {
     setIsLimitModalOpen(false);
   };
 
-  // Login methods
+  // Login / Signup methods (strict real backend JWT auth — never fake login on error)
   const loginWithEmail = async (email, password, name = '') => {
     setAuthLoading(true);
     try {
@@ -181,20 +186,6 @@ export function AuthProvider({ children }) {
       }
       await refreshCreditsFromBackend();
       setIsAuthModalOpen(false);
-    } catch (err) {
-      // If backend network error, fallback to simulated user for instant testing
-      console.warn('Backend auth failed, falling back to local session:', err.message);
-      const displayName = name.trim() || email.split('@')[0];
-      const newUser = {
-        id: 'usr_' + Date.now(),
-        name: displayName,
-        email: email.trim().toLowerCase(),
-        avatar: displayName.charAt(0).toUpperCase(),
-        createdAt: new Date().toISOString()
-      };
-      setUser(newUser);
-      setIsAuthModalOpen(false);
-      throw err;
     } finally {
       setAuthLoading(false);
     }

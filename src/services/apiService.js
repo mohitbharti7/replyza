@@ -6,7 +6,10 @@
  */
 import { analyzeIncomingAndGenerateReplies } from './messageService';
 
-const RAW_API_ORIGIN = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const ENV_API_ORIGIN = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const IS_VERCEL_HOST =
+  typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app');
+const RAW_API_ORIGIN = ENV_API_ORIGIN || (IS_VERCEL_HOST ? 'https://replyza.onrender.com' : '');
 const API_BASE = RAW_API_ORIGIN ? `${RAW_API_ORIGIN}/api` : '/api';
 
 // Persistent Client ID for Guest rate-limiting
