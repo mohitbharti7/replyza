@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /_share-target
+
+Sitemap: https://replyza.app/sitemap.xml

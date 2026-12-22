@@ -1,0 +1,77 @@
+{
+  "name": "Replyza — Smart AI Messaging Assistant",
+  "short_name": "Replyza",
+  "description": "Instant smart replies, Kalesh roasts, and meme dialogues for WhatsApp & Instagram in Hinglish, English, and Hindi.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B0F19",
+  "theme_color": "#0B0F19",
+  "categories": ["productivity", "social", "communication", "utilities"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Smart Chat Replies",
+      "short_name": "Smart Reply",
+      "description": "Generate instant replies for WhatsApp & Insta",
+      "url": "/#chat",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Kalesh & Roast Mode",
+      "short_name": "Kalesh Mode",
+      "description": "Generate savage desi comebacks and roasts",
+      "url": "/#kalesh",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Meme Soundboard",
+      "short_name": "Soundboard",
+      "description": "Play iconic Bollywood & viral meme dialogues",
+      "url": "/#soundboard",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "share_target": {
+    "action": "/_share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "media",
+          "accept": ["image/*"]
+        }
+      ]
+    }
+  }
+}

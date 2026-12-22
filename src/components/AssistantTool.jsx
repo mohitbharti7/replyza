@@ -1,0 +1,3328 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Sparkles,
+  Copy,
+  Check,
+  RefreshCw,
+  Globe,
+  RotateCcw,
+  MessageSquare,
+  MapPin,
+  Zap,
+  Flame,
+  Info,
+  Camera,
+  UploadCloud,
+  Image as ImageIcon,
+  Trash2,
+  X,
+  Plus,
+  Pencil,
+  Users,
+  Bookmark,
+  Star,
+  Sliders,
+  Smile,
+  HelpCircle,
+  Lightbulb,
+  CheckCircle2,
+  Volume2,
+  MessageCircle,
+  Send,
+  Share2,
+  HeartHandshake,
+  Brain
+} from 'lucide-react';
+import MemeSoundboard from './MemeSoundboard';
+import IcebreakerGenerator from './IcebreakerGenerator';
+import PsychologyAnalyzer from './PsychologyAnalyzer';
+import VoiceMicButton from './VoiceMicButton';
+import StoryCardModal from './StoryCardModal';
+import {
+  analyzeIncomingAndGenerateReplies,
+  detectLanguage,
+  SUPPORTED_REPLY_LANGUAGES,
+  SUPPORTED_REGIONAL_VIBES,
+  SUPPORTED_TEXT_STYLES
+} from '../services/messageService';
+import {
+  fetchSmartReplies,
+  fetchRepliesFromScreenshot,
+  checkBackendStatus,
+  fetchSavedRepliesApi,
+  saveReplyToHistoryApi,
+  deleteSavedReplyApi,
+  explainIncomingMessageApi,
+  tweakReplyApi,
+  fetchWorkspaceApi,
+  saveWorkspaceChatsApi
+} from '../services/apiService';
+import { useAuth } from '../context/AuthContext';
+
+const QUICK_INTENTS = {
+  professional: [
+    { label: 'Confirm: Sending by exact time ⏰', hint: 'Haan review ho gaya hai, thodi der me email kar dunga' },
+    { label: 'Ask for 1 day extension ⏳', hint: '1 din ka extra time chahiye data cross-check karne ke liye' },
+    { label: 'Busy in meeting right now 📞', hint: 'Abhi meeting me hu, 15-20 min me call join karta hu' },
+    { label: 'Need more clarification ❓', hint: 'Kripya thoda aur context share kijiye taaki start kar saku' },
+    { label: 'Politely decline / overloaded 💼', hint: 'Abhi capacity full hai, next week start kar sakte hain' }
+  ],
+  flirty: [
+    { label: 'Tease them playfully 😉', hint: 'Aap hamesha itna drama karte ho ya sirf mere sath?' },
+    { label: 'Agree to meet / coffee ☕', hint: 'Done deal, jagah aap decide karo aur time main' },
+    { label: 'Play hard to get ✨', hint: 'Dekhte hain kal schedule kaisa rehta hai, free hua toh pakka' },
+    { label: 'Smooth compliment 🔥', hint: 'Aapka taste kaafi unique aur impressive hai' }
+  ],
+  friendly: [
+    { label: "Totally in! Count me in 🤝", hint: 'Bhai bilkul chalte hain, main 100% ready hu' },
+    { label: 'Stuck today, next time 🛋️', hint: 'Aaj thoda fas gaya hu yr, weekend pe pakka milte hain' },
+    { label: 'Tell me more! 🍿', hint: 'Arre kya hua poori baat detail me batao' },
+    { label: 'Send location & time 📍', hint: 'Time aur exact location confirm kar do' }
+  ],
+  funny: [
+    { label: 'Sarcastic comeback 😂', hint: 'Aapka logic NASA ko study karna chahiye' },
+    { label: 'Dramatic excuse 🎭', hint: 'Alsi hone ka gold medal milna chahiye mujhe' },
+    { label: 'Teasing suspicion 😜', hint: '10 out of 10 for the suspense boss' }
+  ],
+  kalesh: [
+    { label: 'Brutal savage roast 🔥', hint: 'Iska ghamand todne wala brutal comeback do' },
+    { label: 'Sarcastic laugh / Clapback 😂', hint: 'Arey kehna kya chahte ho style me savage reply do' },
+    { label: 'Shut down completely 🤐', hint: 'Seedha bolo apne kaam se kaam rakhe' },
+    { label: 'Mic drop / Out of league 👑', hint: 'Classy way me bol do I am out of your league' },
+    { label: 'Ashneer style "Bhai kya kar raha hai?" 🦈', hint: 'Bhai kya kar raha hai tu style me savage reality check do' }
+  ]
+};
+
+const DEFAULT_CHATS = [
+  {
+    id: 'chat_crush',
+    name: 'Sarah (Crush)',
+    personaTag: 'Crush / Dating',
+    tone: 'flirty',
+    regionalVibe: 'delhi',
+    language: 'en',
+    textStyle: 'natural_slang',
+    receivedMessage: '',
+    userIntent: '',
+    inputMode: 'text',
+    screenshotImage: null,
+    screenshotMime: 'image/png',
+    detectedContext: null,
+    conversationHistory: [],
+    selectedSentReply: '',
+    isContinuingChat: false,
+    nextIncomingMessage: '',
+    nextUserIntent: '',
+    smartReplies: [],
+    hasGenerated: false
+  },
+  {
+    id: 'chat_work',
+    name: 'Manager / Client',
+    personaTag: 'Office / Work',
+    tone: 'professional',
+    regionalVibe: 'all_india',
+    language: 'en',
+    textStyle: 'clean',
+    receivedMessage: '',
+    userIntent: '',
+    inputMode: 'text',
+    screenshotImage: null,
+    screenshotMime: 'image/png',
+    detectedContext: null,
+    conversationHistory: [],
+    selectedSentReply: '',
+    isContinuingChat: false,
+    nextIncomingMessage: '',
+    nextUserIntent: '',
+    smartReplies: [],
+    hasGenerated: false
+  },
+  {
+    id: 'chat_friend',
+    name: 'Alex (Friend)',
+    personaTag: 'Friend',
+    tone: 'funny',
+    regionalVibe: 'mumbai',
+    language: 'en',
+    textStyle: 'natural_slang',
+    receivedMessage: '',
+    userIntent: '',
+    inputMode: 'text',
+    screenshotImage: null,
+    screenshotMime: 'image/png',
+    detectedContext: null,
+    conversationHistory: [],
+    selectedSentReply: '',
+    isContinuingChat: false,
+    nextIncomingMessage: '',
+    nextUserIntent: '',
+    smartReplies: [],
+    hasGenerated: false
+  },
+  {
+    id: 'chat_kalesh',
+    name: 'Kalesh / Roasts 💥',
+    personaTag: 'Group Chat Roast',
+    tone: 'kalesh',
+    regionalVibe: 'delhi',
+    language: 'hi_latn',
+    textStyle: 'natural_slang',
+    receivedMessage: '',
+    userIntent: '',
+    inputMode: 'text',
+    screenshotImage: null,
+    screenshotMime: 'image/png',
+    detectedContext: null,
+    conversationHistory: [],
+    selectedSentReply: '',
+    isContinuingChat: false,
+    nextIncomingMessage: '',
+    nextUserIntent: '',
+    smartReplies: [],
+    hasGenerated: false
+  }
+];
+
+function getToneEmoji(tone) {
+  switch (tone) {
+    case 'flirty': return '💖';
+    case 'professional': return '💼';
+    case 'friendly': return '🤝';
+    case 'funny': return '🔥';
+    case 'kalesh': return '💥';
+    default: return '💬';
+  }
+}
+
+export default function AssistantTool({ onCopied }) {
+  const { user, openLimitModal, refreshCreditsFromBackend } = useAuth?.() || {};
+
+  // Multi-Chat Tabs state (Loaded & persisted strictly in Backend Database — no browser chat storage)
+  const [chats, setChats] = useState(DEFAULT_CHATS);
+  const [activeChatId, setActiveChatId] = useState('chat_crush');
+  const workspaceReadyRef = useRef(false);
+
+  const activeChat = chats.find(c => c.id === activeChatId) || chats[0] || DEFAULT_CHATS[0];
+
+  const [editingChatId, setEditingChatId] = useState(null);
+  const [editingNameValue, setEditingNameValue] = useState('');
+
+  // Per-Person fields initialized from activeChat
+  const [receivedMessage, setReceivedMessage] = useState(activeChat.receivedMessage || '');
+  const [userIntent, setUserIntent] = useState(activeChat.userIntent || '');
+  const [outputLang, setOutputLang] = useState(activeChat.language || 'hi_latn');
+  const [userSelectedLangManually, setUserSelectedLangManually] = useState(false);
+  const [detectedInputLang, setDetectedInputLang] = useState(activeChat.language || 'hi_latn');
+  const [regionalVibe, setRegionalVibe] = useState(activeChat.regionalVibe || 'delhi');
+  const [textStyle, setTextStyle] = useState(activeChat.textStyle || 'natural_slang');
+  const [replyVibe, setReplyVibe] = useState(activeChat.tone || 'flirty');
+
+  // Generation & Results state
+  const [hasGenerated, setHasGenerated] = useState(Boolean(activeChat.hasGenerated));
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [smartReplies, setSmartReplies] = useState(activeChat.smartReplies || []);
+  const [copiedIndex, setCopiedIndex] = useState(null);
+  const [variationOffset, setVariationOffset] = useState(0);
+  const [backendStatus, setBackendStatus] = useState({ checked: false, online: false, geminiConfigured: false });
+
+  // Multi-turn conversation progression state
+  const [conversationHistory, setConversationHistory] = useState(activeChat.conversationHistory || []);
+  const [selectedSentReply, setSelectedSentReply] = useState(activeChat.selectedSentReply || '');
+  const [isContinuingChat, setIsContinuingChat] = useState(Boolean(activeChat.isContinuingChat));
+  const [nextIncomingMessage, setNextIncomingMessage] = useState(activeChat.nextIncomingMessage || '');
+  const [nextUserIntent, setNextUserIntent] = useState(activeChat.nextUserIntent || '');
+
+  // Screenshot / Image-to-Reply mode state
+  const [inputMode, setInputMode] = useState(activeChat.inputMode || 'text');
+  const [screenshotImage, setScreenshotImage] = useState(activeChat.screenshotImage || null);
+  const [screenshotMime, setScreenshotMime] = useState(activeChat.screenshotMime || 'image/png');
+  const [detectedContext, setDetectedContext] = useState(activeChat.detectedContext || null);
+  const fileInputRef = useRef(null);
+
+  // Saved Replies Collection (MongoDB Atlas)
+  const [savedRepliesList, setSavedRepliesList] = useState([]);
+  const [isSavedModalOpen, setIsSavedModalOpen] = useState(false);
+  const [savingText, setSavingText] = useState(null);
+  const [savedCopiedId, setSavedCopiedId] = useState(null);
+
+  // Message Decoder & Breakdown state (English understanding assistant)
+  const [decodedExplanation, setDecodedExplanation] = useState(null);
+  const [isDecoding, setIsDecoding] = useState(false);
+
+  // 1-Tap Reply Tweaks & Shareable Story Card state
+  const [tweakingState, setTweakingState] = useState({});
+  const [storyCardData, setStoryCardData] = useState(null);
+
+  // Clean Beginner-Friendly Collapsible Controls
+  const [showChatsBar, setShowChatsBar] = useState(false);
+  const [showAdvancedStyle, setShowAdvancedStyle] = useState(false);
+
+  // Top Feature Mode Switcher: 'chat' | 'psychology' | 'opener' | 'kalesh' | 'soundboard'
+  const [featureMode, setFeatureMode] = useState(() => {
+    try {
+      if (typeof window !== 'undefined' && window.location.hash === '#kalesh') return 'kalesh';
+      if (typeof window !== 'undefined' && window.location.hash === '#soundboard') return 'soundboard';
+      if (typeof window !== 'undefined' && window.location.hash === '#opener') return 'opener';
+      if (typeof window !== 'undefined' && window.location.hash === '#psychology') return 'psychology';
+    } catch (e) { /* ignore */ }
+    return 'chat';
+  });
+
+  // Listen to hash changes in URL (#kalesh, #soundboard, #opener, #psychology, #chat)
+  useEffect(() => {
+    const handleHash = () => {
+      if (window.location.hash === '#kalesh') {
+        setFeatureMode('kalesh');
+        setReplyVibe('kalesh');
+      } else if (window.location.hash === '#soundboard') {
+        setFeatureMode('soundboard');
+      } else if (window.location.hash === '#opener') {
+        setFeatureMode('opener');
+      } else if (window.location.hash === '#psychology') {
+        setFeatureMode('psychology');
+      } else if (window.location.hash === '#chat') {
+        setFeatureMode('chat');
+      }
+    };
+    window.addEventListener('hashchange', handleHash);
+    return () => window.removeEventListener('hashchange', handleHash);
+  }, []);
+
+  // Handle incoming text or screenshot shared via Android PWA Web Share Target
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sharedTextParam = params.get('text') || params.get('title');
+    const isSwShare = params.get('shared') === '1';
+
+    if (!isSwShare && !sharedTextParam) return;
+
+    const cleanUrl = () => {
+      try {
+        window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+      } catch { /* ignore */ }
+    };
+
+    if (sharedTextParam && !isSwShare) {
+      setFeatureMode('chat');
+      setInputMode('text');
+      setReceivedMessage(sharedTextParam);
+      if (onCopied) onCopied('Shared message loaded! Tap Generate for replies ✨');
+      cleanUrl();
+      return;
+    }
+
+    (async () => {
+      try {
+        const res = await fetch('/_shared-payload.json', { cache: 'no-store' });
+        if (!res.ok) return;
+        const payload = await res.json();
+
+        setFeatureMode('chat');
+        setIsContinuingChat(false);
+
+        if (payload.hasImage) {
+          const imgRes = await fetch('/_shared-image', { cache: 'no-store' });
+          if (imgRes.ok) {
+            const blob = await imgRes.blob();
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+              setInputMode('screenshot');
+              setScreenshotImage(ev.target.result);
+              setScreenshotMime(payload.imageType || blob.type || 'image/png');
+              setDetectedContext(null);
+              if (payload.text) setUserIntent(payload.text);
+              if (onCopied) onCopied('Screenshot loaded from Share menu! Tap Analyze 📸');
+            };
+            reader.readAsDataURL(blob);
+          }
+        } else if (payload.text) {
+          setInputMode('text');
+          setReceivedMessage(payload.text);
+          if (onCopied) onCopied('Shared message loaded! Tap Generate for replies ✨');
+        }
+      } catch (err) {
+        console.warn('Could not read shared payload:', err);
+      } finally {
+        cleanUrl();
+      }
+    })();
+  }, []);
+
+  // When a meme from Soundboard is clicked to generate a savage comeback in Kalesh mode
+  const handleLoadMemeIntoKalesh = async (memeQuote) => {
+    setFeatureMode('kalesh');
+    setReplyVibe('kalesh');
+    setReceivedMessage(memeQuote);
+    const savageIntent = 'Is dialogue pe savage desi roast aur mic-drop comeback do';
+    setUserIntent(savageIntent);
+
+    if (onCopied) {
+      onCopied(`Loaded "${memeQuote}" into Kalesh Roast Mode! 🔥`);
+    }
+
+    const toolEl = document.getElementById('assistant-tool');
+    if (toolEl) {
+      toolEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    setIsGenerating(true);
+    try {
+      const replies = await fetchSmartReplies({
+        incomingMessage: memeQuote,
+        userIntent: savageIntent,
+        conversationHistory: [],
+        tone: 'kalesh',
+        platform: 'whatsapp',
+        language: outputLang,
+        regionalVibe,
+        textStyle
+      });
+      setSmartReplies(replies);
+      setHasGenerated(true);
+      refreshCreditsFromBackend?.();
+    } catch (err) {
+      console.error('Kalesh auto-generate error:', err);
+      if (err?.limitReached) {
+        openLimitModal?.();
+      }
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  // Apply fields of a chat tab into active component state
+  const applyChatFields = (target) => {
+    if (!target) return;
+    setActiveChatId(target.id);
+    setReceivedMessage(target.receivedMessage || '');
+    setUserIntent(target.userIntent || '');
+    setOutputLang(target.language || 'hi_latn');
+    setUserSelectedLangManually(Boolean(target.userSelectedLangManually));
+    setRegionalVibe(target.regionalVibe || 'delhi');
+    setTextStyle(target.textStyle || 'natural_slang');
+    setReplyVibe(target.tone || 'flirty');
+    if (target.tone === 'kalesh') {
+      setFeatureMode('kalesh');
+    } else if (featureMode === 'kalesh') {
+      setFeatureMode('chat');
+    }
+    setHasGenerated(Boolean(target.hasGenerated));
+    setSmartReplies(target.smartReplies || []);
+    setConversationHistory(target.conversationHistory || []);
+    setSelectedSentReply(target.selectedSentReply || '');
+    setIsContinuingChat(Boolean(target.isContinuingChat));
+    setNextIncomingMessage(target.nextIncomingMessage || '');
+    setNextUserIntent(target.nextUserIntent || '');
+    setInputMode(target.inputMode || 'text');
+    setScreenshotImage(target.screenshotImage || null);
+    setScreenshotMime(target.screenshotMime || 'image/png');
+    setDetectedContext(target.detectedContext || null);
+    setEditingChatId(null);
+  };
+
+  // Persist current active chat fields into state & Backend Database
+  const syncCurrentChatState = (overrides = {}) => {
+    let nextActiveId = activeChatId;
+    let nextChatsSnapshot = null;
+
+    setChats(prev => {
+      const updated = prev.map(c => {
+        if (c.id === activeChatId) {
+          return {
+            ...c,
+            receivedMessage,
+            userIntent,
+            language: outputLang,
+            regionalVibe,
+            textStyle,
+            tone: replyVibe,
+            hasGenerated,
+            smartReplies,
+            conversationHistory,
+            selectedSentReply,
+            isContinuingChat,
+            nextIncomingMessage,
+            nextUserIntent,
+            inputMode,
+            detectedContext,
+            ...overrides
+          };
+        }
+        return c;
+      });
+      nextChatsSnapshot = updated;
+      return updated;
+    });
+
+    if (workspaceReadyRef.current && nextChatsSnapshot) {
+      saveWorkspaceChatsApi({ activeChatId: nextActiveId, chats: nextChatsSnapshot });
+    }
+  };
+
+  // Auto-save active chat drafts, replies, and history to Database on change
+  useEffect(() => {
+    if (!workspaceReadyRef.current) return;
+    const timer = setTimeout(() => {
+      syncCurrentChatState();
+    }, 350);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    activeChatId,
+    receivedMessage,
+    userIntent,
+    outputLang,
+    regionalVibe,
+    textStyle,
+    replyVibe,
+    hasGenerated,
+    smartReplies,
+    conversationHistory,
+    selectedSentReply,
+    isContinuingChat,
+    nextIncomingMessage,
+    nextUserIntent,
+    inputMode,
+    detectedContext
+  ]);
+
+  // Switch between person tabs
+  const handleSwitchChat = (targetChatId) => {
+    if (targetChatId === activeChatId) return;
+
+    const currentSnapshot = {
+      receivedMessage,
+      userIntent,
+      language: outputLang,
+      userSelectedLangManually,
+      regionalVibe,
+      textStyle,
+      tone: replyVibe,
+      hasGenerated,
+      smartReplies,
+      conversationHistory,
+      selectedSentReply,
+      isContinuingChat,
+      nextIncomingMessage,
+      nextUserIntent,
+      inputMode,
+      screenshotImage,
+      screenshotMime,
+      detectedContext
+    };
+
+    const updatedChats = chats.map(c => c.id === activeChatId ? { ...c, ...currentSnapshot } : c);
+    setChats(updatedChats);
+    if (workspaceReadyRef.current) {
+      saveWorkspaceChatsApi({ activeChatId: targetChatId, chats: updatedChats });
+    }
+
+    const target = updatedChats.find(c => c.id === targetChatId) || updatedChats[0];
+    applyChatFields(target);
+  };
+
+  // Add new person chat tab
+  const handleAddNewChat = (presetTone = 'flirty') => {
+    const newId = 'chat_' + Date.now();
+    let name = `Person ${chats.length + 1}`;
+    let tone = presetTone;
+    let regVibe = 'delhi';
+    let lang = 'hi_latn';
+
+    if (presetTone === 'flirty') {
+      name = `Crush ${chats.length + 1}`;
+    } else if (presetTone === 'professional') {
+      name = `Client ${chats.length + 1}`;
+      lang = 'en';
+      regVibe = 'all_india';
+    } else if (presetTone === 'funny') {
+      name = `Friend ${chats.length + 1}`;
+      regVibe = 'mumbai';
+    }
+
+    const newChat = {
+      id: newId,
+      name,
+      tone,
+      regionalVibe: regVibe,
+      language: lang,
+      textStyle: 'natural_slang',
+      receivedMessage: '',
+      userIntent: '',
+      inputMode: 'text',
+      screenshotImage: null,
+      screenshotMime: 'image/png',
+      detectedContext: null,
+      conversationHistory: [],
+      selectedSentReply: '',
+      isContinuingChat: false,
+      nextIncomingMessage: '',
+      nextUserIntent: '',
+      smartReplies: [],
+      hasGenerated: false
+    };
+
+    // Save current active chat first
+    const updatedChats = [
+      ...chats.map(c => c.id === activeChatId ? {
+        ...c,
+        receivedMessage,
+        userIntent,
+        language: outputLang,
+        regionalVibe,
+        textStyle,
+        tone: replyVibe,
+        hasGenerated,
+        smartReplies,
+        conversationHistory,
+        selectedSentReply,
+        isContinuingChat,
+        nextIncomingMessage,
+        nextUserIntent,
+        inputMode,
+        screenshotImage,
+        screenshotMime,
+        detectedContext
+      } : c),
+      newChat
+    ];
+
+    setChats(updatedChats);
+    if (workspaceReadyRef.current) {
+      saveWorkspaceChatsApi({ activeChatId: newId, chats: updatedChats });
+    }
+
+    // Switch to new person
+    setActiveChatId(newId);
+    setReceivedMessage('');
+    setUserIntent('');
+    setOutputLang(lang);
+    setRegionalVibe(regVibe);
+    setTextStyle('natural_slang');
+    setReplyVibe(tone);
+    setHasGenerated(false);
+    setSmartReplies([]);
+    setConversationHistory([]);
+    setSelectedSentReply('');
+    setIsContinuingChat(false);
+    setNextIncomingMessage('');
+    setNextUserIntent('');
+    setInputMode('text');
+    setScreenshotImage(null);
+    setDetectedContext(null);
+  };
+
+  // Delete chat tab
+  const handleDeleteChat = (e, chatIdToDelete) => {
+    e.stopPropagation();
+    if (chats.length <= 1) return;
+
+    const filtered = chats.filter(c => c.id !== chatIdToDelete);
+    setChats(filtered);
+    const nextActiveId = activeChatId === chatIdToDelete ? filtered[0].id : activeChatId;
+    if (workspaceReadyRef.current) {
+      saveWorkspaceChatsApi({ activeChatId: nextActiveId, chats: filtered });
+    }
+
+    if (activeChatId === chatIdToDelete) {
+      applyChatFields(filtered[0]);
+    }
+  };
+
+  // Rename chat tab
+  const handleStartRename = (e, chat) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    setEditingChatId(chat.id);
+    setEditingNameValue(chat.name);
+  };
+
+  const handleSaveRename = (chatId) => {
+    if (editingNameValue && editingNameValue.trim()) {
+      const newName = editingNameValue.trim();
+      const updated = chats.map(c => c.id === chatId ? { ...c, name: newName } : c);
+      setChats(updated);
+      if (workspaceReadyRef.current) {
+        saveWorkspaceChatsApi({ activeChatId, chats: updated });
+      }
+    }
+    setEditingChatId(null);
+  };
+
+  // Load chats, saved replies, and backend status from Database (and re-sync on login/logout)
+  useEffect(() => {
+    let isMounted = true;
+    workspaceReadyRef.current = false;
+
+    // Ensure old browser chat cache keys are removed
+    try {
+      localStorage.removeItem('replyza_multi_chats_v1');
+      localStorage.removeItem('replyza_multi_chats_v2');
+      localStorage.removeItem('replyza_active_chat_id');
+    } catch { /* ignore */ }
+
+    checkBackendStatus().then(status => {
+      if (isMounted) {
+        setBackendStatus({ checked: true, online: status.online, geminiConfigured: status.geminiConfigured });
+      }
+    });
+
+    fetchWorkspaceApi().then(ws => {
+      if (!isMounted) return;
+      if (ws && Array.isArray(ws.chats) && ws.chats.length > 0) {
+        setChats(ws.chats);
+        const target = ws.chats.find(c => c.id === ws.activeChatId) || ws.chats[0];
+        applyChatFields(target);
+      } else {
+        setChats(DEFAULT_CHATS);
+        applyChatFields(DEFAULT_CHATS[0]);
+        saveWorkspaceChatsApi({ activeChatId: DEFAULT_CHATS[0].id, chats: DEFAULT_CHATS });
+      }
+      workspaceReadyRef.current = true;
+    }).catch(() => {
+      workspaceReadyRef.current = true;
+    });
+
+    fetchSavedRepliesApi().then(items => {
+      if (isMounted && Array.isArray(items)) {
+        setSavedRepliesList(items);
+      }
+    }).catch(err => console.warn('Could not load saved replies:', err));
+
+    return () => { isMounted = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  // Save a reply to MongoDB collection
+  const handleSaveReply = async (replyObj) => {
+    const activeIncoming = isContinuingChat ? nextIncomingMessage : receivedMessage;
+    const isAlreadySaved = savedRepliesList.some(r => r.text === replyObj.text);
+    if (isAlreadySaved) {
+      if (onCopied) onCopied('Already in your saved collection! ⭐');
+      return;
+    }
+
+    setSavingText(replyObj.text);
+    try {
+      const savedDoc = await saveReplyToHistoryApi({
+        text: replyObj.text,
+        tag: replyObj.tag || 'Smart Reply',
+        incomingMessage: activeIncoming || '',
+        tone: replyVibe,
+        regionalVibe,
+        language: outputLang,
+        personName: activeChat?.name || 'Contact'
+      });
+
+      if (savedDoc) {
+        setSavedRepliesList(prev => [savedDoc, ...prev]);
+        if (onCopied) onCopied('Reply saved! ⭐');
+      }
+    } catch (err) {
+      console.error('Failed to save reply:', err);
+      if (onCopied) onCopied('Failed to save reply.');
+    } finally {
+      setSavingText(null);
+    }
+  };
+
+  // Delete a saved reply from MongoDB collection
+  const handleDeleteSavedReply = async (id, text) => {
+    try {
+      await deleteSavedReplyApi(id);
+      setSavedRepliesList(prev => prev.filter(r => (r._id ? r._id !== id : r.text !== text)));
+      if (onCopied) onCopied('Removed from saved collection 🗑️');
+    } catch (err) {
+      console.error('Failed to delete saved reply:', err);
+      if (onCopied) onCopied('Failed to remove reply.');
+    }
+  };
+
+  // Copy item from saved modal
+  const handleCopySavedItem = (text, id) => {
+    navigator.clipboard.writeText(text);
+    setSavedCopiedId(id);
+    if (onCopied) onCopied('Reply copied to clipboard! 📋');
+    setTimeout(() => setSavedCopiedId(null), 2000);
+  };
+
+  // Listen for Ctrl+V / Paste anywhere when in Screenshot Mode
+  useEffect(() => {
+    const handlePaste = (e) => {
+      if (inputMode !== 'screenshot') return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.indexOf('image') !== -1) {
+          const file = items[i].getAsFile();
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+              setScreenshotImage(event.target.result);
+              setScreenshotMime(file.type || 'image/png');
+              setDetectedContext(null);
+            };
+            reader.readAsDataURL(file);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [inputMode]);
+
+  const handleImageFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      setScreenshotImage(event.target.result);
+      setScreenshotMime(file.type || 'image/png');
+      setDetectedContext(null);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleClearScreenshot = () => {
+    setScreenshotImage(null);
+    setDetectedContext(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  // Generate replies directly from screenshot via Gemini Vision AI
+  const handleGenerateFromScreenshot = async () => {
+    if (!screenshotImage) return;
+
+    setIsGenerating(true);
+    try {
+      const result = await fetchRepliesFromScreenshot({
+        imageBase64: screenshotImage,
+        mimeType: screenshotMime,
+        userIntent: userIntent.trim(),
+        tone: replyVibe,
+        regionalVibe,
+        language: outputLang,
+        textStyle
+      });
+
+      setDetectedContext({
+        sender: result.detectedSender || 'Them',
+        message: result.detectedIncomingMessage,
+        summary: result.conversationSummary
+      });
+
+      setReceivedMessage(result.detectedIncomingMessage);
+      setSmartReplies(result.replies || []);
+      setHasGenerated(true);
+    } catch (err) {
+      console.error('Screenshot analysis failed:', err);
+      if (onCopied) onCopied('Failed to analyze screenshot. Please try again.');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const vibes = [
+    { id: 'flirty', label: 'Flirty', emoji: '💖' },
+    { id: 'friendly', label: 'Friendly', emoji: '🤝' },
+    { id: 'professional', label: 'Office & Work', emoji: '💼' },
+    { id: 'funny', label: 'Witty / Fun', emoji: '😂' },
+    { id: 'kalesh', label: '💥 Kalesh & Roast Mode', emoji: '🔥' }
+  ];
+
+  const activeRegionalMeta = SUPPORTED_REGIONAL_VIBES.find((v) => v.id === regionalVibe) || SUPPORTED_REGIONAL_VIBES[0];
+
+  // Helper to re-generate when user toggles an option
+  const regenerateWithNewOptions = async (overrides = {}) => {
+    if (!hasGenerated) return;
+    const activeIncoming = isContinuingChat ? nextIncomingMessage.trim() : receivedMessage.trim();
+    const activeIntent = isContinuingChat ? nextUserIntent.trim() : userIntent.trim();
+    const textToUse = activeIncoming || activeIntent;
+
+    if (!textToUse) return;
+
+    setIsGenerating(true);
+    try {
+      const replies = await fetchSmartReplies({
+        incomingMessage: textToUse,
+        userIntent: activeIntent,
+        conversationHistory: isContinuingChat ? conversationHistory : [],
+        tone: overrides.tone || replyVibe,
+        platform: 'whatsapp',
+        language: overrides.language || outputLang,
+        regionalVibe: overrides.regionalVibe || regionalVibe,
+        textStyle: overrides.textStyle || textStyle
+      });
+      setSmartReplies(replies);
+      refreshCreditsFromBackend?.();
+    } catch (err) {
+      console.error(err);
+      if (err?.limitReached) {
+        openLimitModal?.();
+      }
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  // Auto-detect language when user types (updates input tag without mutating chosen output language)
+  const handleMessageChange = (text) => {
+    setReceivedMessage(text);
+    if (decodedExplanation) setDecodedExplanation(null);
+    if (text.trim()) {
+      const detected = detectLanguage(text + ' ' + userIntent);
+      setDetectedInputLang(detected);
+    }
+  };
+
+  const handleIntentChange = (text) => {
+    setUserIntent(text);
+    if (text.trim() && !receivedMessage.trim()) {
+      const detected = detectLanguage(text);
+      setDetectedInputLang(detected);
+    }
+  };
+
+  // Decode incoming message meaning in simple Hindi
+  const handleDecodeMessage = async (customText) => {
+    const textToDecode = (customText || (isContinuingChat ? nextIncomingMessage : receivedMessage)).trim();
+    if (!textToDecode) {
+      if (onCopied) onCopied('Please enter a message to decode first!');
+      return;
+    }
+
+    setIsDecoding(true);
+    try {
+      const data = await explainIncomingMessageApi({
+        incomingMessage: textToDecode,
+        tone: replyVibe
+      });
+      setDecodedExplanation(data);
+    } catch (err) {
+      console.error(err);
+      if (onCopied) onCopied('Could not decode message right now.');
+    } finally {
+      setIsDecoding(false);
+    }
+  };
+
+  // 1-Tap Quick Intent Selector
+  const handleSelectQuickIntent = (hintText) => {
+    if (isContinuingChat) {
+      setNextUserIntent(hintText);
+      if (nextIncomingMessage.trim()) {
+        handleGenerateNextTurn(0, hintText);
+      }
+    } else {
+      setUserIntent(hintText);
+      if (receivedMessage.trim()) {
+        handleGenerate(0, hintText);
+      }
+    }
+  };
+
+  // Manual language switch
+  const handleSelectLanguage = (langCode) => {
+    setOutputLang(langCode);
+    setUserSelectedLangManually(true);
+    regenerateWithNewOptions({ language: langCode, userSelectedLangManually: true });
+  };
+
+  // Reset to auto language detection
+  const handleResetToAuto = () => {
+    setUserSelectedLangManually(false);
+    const activeIncoming = isContinuingChat ? nextIncomingMessage : receivedMessage;
+    const activeIntent = isContinuingChat ? nextUserIntent : userIntent;
+    const detected = detectLanguage(activeIncoming + ' ' + activeIntent);
+    setOutputLang(detected);
+    setDetectedInputLang(detected);
+    regenerateWithNewOptions({ language: detected, userSelectedLangManually: false });
+  };
+
+  // Select regional vibe (Indian state cultural nuance)
+  const handleSelectRegionalVibe = (vibeId) => {
+    setRegionalVibe(vibeId);
+    regenerateWithNewOptions({ regionalVibe: vibeId });
+  };
+
+  // Select texting style (Natural short chat vs Clean full form)
+  const handleSelectTextStyle = (styleId) => {
+    setTextStyle(styleId);
+    regenerateWithNewOptions({ textStyle: styleId });
+  };
+
+  // Change vibe
+  const handleSelectVibe = (vibeId) => {
+    setReplyVibe(vibeId);
+    regenerateWithNewOptions({ tone: vibeId });
+  };
+
+  // Generate initial replies
+  const handleGenerate = async (offset = 0, explicitIntent = null) => {
+    const cleanReceived = receivedMessage.trim();
+    const cleanIntent = explicitIntent !== null ? explicitIntent.trim() : userIntent.trim();
+
+    if (!cleanReceived && !cleanIntent) {
+      if (onCopied) onCopied('Please enter a received message or what you want to say!');
+      return;
+    }
+
+    const textToUse = cleanReceived || cleanIntent;
+    const lang = outputLang || 'en';
+
+    setIsGenerating(true);
+
+    try {
+      const replies = await fetchSmartReplies({
+        incomingMessage: textToUse,
+        userIntent: cleanIntent,
+        conversationHistory: [],
+        tone: replyVibe,
+        platform: 'whatsapp',
+        language: lang,
+        regionalVibe,
+        textStyle
+      });
+
+      if (offset > 0 && replies.length > 0) {
+        const rotated = [...replies.slice(offset % replies.length), ...replies.slice(0, offset % replies.length)];
+        setSmartReplies(rotated);
+      } else {
+        setSmartReplies(replies);
+      }
+
+      setVariationOffset(offset);
+      setHasGenerated(true);
+      refreshCreditsFromBackend?.();
+    } catch (err) {
+      console.error(err);
+      if (err?.limitReached) {
+        openLimitModal?.();
+        if (onCopied) onCopied('Daily credit limit reached! Please claim bonus credits or sign in.');
+      } else {
+        if (onCopied) onCopied(err.message || 'Failed to generate replies. Please try again.');
+      }
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  // User confirms which reply they sent (proceeds to conversation flow)
+  const handleSelectReplyAsSent = (replyText) => {
+    setSelectedSentReply(replyText);
+    const incomingForTurn = isContinuingChat
+      ? nextIncomingMessage.trim()
+      : (receivedMessage.trim() || detectedContext?.message?.trim() || '');
+
+    const additions = [];
+    if (incomingForTurn) {
+      additions.push({ sender: 'them', text: incomingForTurn });
+    } else if (!isContinuingChat) {
+      additions.push({ sender: 'them', text: 'Conversation start' });
+    }
+    additions.push({ sender: 'you', text: replyText });
+
+    const newHistory = [...conversationHistory, ...additions];
+    setConversationHistory(newHistory);
+    setIsContinuingChat(true);
+    setSmartReplies([]);
+    setHasGenerated(false);
+    setNextIncomingMessage('');
+    setNextUserIntent('');
+    if (decodedExplanation) setDecodedExplanation(null);
+
+    syncCurrentChatState({
+      conversationHistory: newHistory,
+      selectedSentReply: replyText,
+      isContinuingChat: true,
+      smartReplies: [],
+      hasGenerated: false,
+      nextIncomingMessage: '',
+      nextUserIntent: ''
+    });
+  };
+
+  // Generate next turn reply in conversation
+  const handleGenerateNextTurn = async (offset = 0, explicitIntent = null) => {
+    const cleanIncoming = nextIncomingMessage.trim();
+    const cleanIntent = explicitIntent !== null ? explicitIntent.trim() : nextUserIntent.trim();
+
+    if (!cleanIncoming && !cleanIntent) {
+      if (onCopied) onCopied('Please enter what the other person replied or what you want to convey next!');
+      return;
+    }
+
+    const textToUse = cleanIncoming || cleanIntent;
+    const lang = outputLang || 'en';
+
+    setIsGenerating(true);
+
+    try {
+      const replies = await fetchSmartReplies({
+        incomingMessage: textToUse,
+        userIntent: cleanIntent,
+        conversationHistory,
+        tone: replyVibe,
+        platform: 'whatsapp',
+        language: lang,
+        regionalVibe,
+        textStyle
+      });
+
+      if (offset > 0 && replies.length > 0) {
+        const rotated = [...replies.slice(offset % replies.length), ...replies.slice(0, offset % replies.length)];
+        setSmartReplies(rotated);
+      } else {
+        setSmartReplies(replies);
+      }
+
+      setVariationOffset(offset);
+      setHasGenerated(true);
+      refreshCreditsFromBackend?.();
+    } catch (err) {
+      console.error(err);
+      if (err?.limitReached) {
+        openLimitModal?.();
+        if (onCopied) onCopied('Daily credit limit reached! Please claim bonus credits or sign in.');
+      } else {
+        if (onCopied) onCopied(err.message || 'Failed to generate next reply.');
+      }
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  // 1-Tap Copy
+  const copyReplyText = async (text, index) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedIndex(index);
+      if (onCopied) onCopied('Copied to clipboard! Ready to paste into WhatsApp / Insta.');
+      setTimeout(() => setCopiedIndex(null), 2000);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // Share reply directly to WhatsApp as clean normal text (no watermark)
+  const handleShareReplyToWhatsApp = (text) => {
+    if (!text) return;
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    if (onCopied) onCopied('Opening WhatsApp with your reply! Just pick a chat & send 💬');
+  };
+
+  // Copy reply cleanly & open Instagram DMs (or native share sheet if desired)
+  const handleShareReplyToInstagram = async (text) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch { /* ignore */ }
+    window.open('https://www.instagram.com/direct/inbox/', '_blank', 'noopener,noreferrer');
+    if (onCopied) onCopied('Reply copied! Paste & send in Instagram DM 📸');
+  };
+
+  // Native OS Share Sheet (sends normal plain text to WhatsApp, Insta, Telegram, SMS, etc.)
+  const handleNativeShareReply = async (text, index) => {
+    if (!text) return;
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    await copyReplyText(text, index);
+  };
+
+  // 1-Tap Tweak for a single reply card (shorter, spicier, polite)
+  const handleTweakReply = async (index, tweakType) => {
+    const target = smartReplies[index];
+    if (!target) return;
+
+    const activeIncoming = isContinuingChat ? nextIncomingMessage.trim() : receivedMessage.trim();
+    setTweakingState(prev => ({ ...prev, [index]: tweakType }));
+    try {
+      const tweaked = await tweakReplyApi({
+        originalReply: target.text,
+        tweakType,
+        incomingMessage: activeIncoming,
+        tone: replyVibe,
+        regionalVibe,
+        language: outputLang,
+        textStyle
+      });
+
+      if (tweaked?.text) {
+        setSmartReplies(prev =>
+          prev.map((item, idx) => {
+            if (idx !== index) return item;
+            return {
+              ...item,
+              originalBackup: item.originalBackup || {
+                text: item.text,
+                tag: item.tag,
+                meaning: item.meaning
+              },
+              text: tweaked.text,
+              tag: tweaked.tag || item.tag,
+              meaning: tweaked.meaning || item.meaning
+            };
+          })
+        );
+        if (onCopied) onCopied(`Updated: ${tweaked.tag || 'Tweaked'} ✨`);
+      }
+    } catch (err) {
+      console.warn('Tweak error:', err);
+      if (onCopied) onCopied('Could not tweak reply right now.');
+    } finally {
+      setTweakingState(prev => ({ ...prev, [index]: null }));
+    }
+  };
+
+  const handleUndoTweak = (index) => {
+    setSmartReplies(prev =>
+      prev.map((item, idx) => {
+        if (idx !== index || !item.originalBackup) return item;
+        const { text, tag, meaning } = item.originalBackup;
+        const restored = { ...item, text, tag, meaning };
+        delete restored.originalBackup;
+        return restored;
+      })
+    );
+    if (onCopied) onCopied('Restored original reply ↩️');
+  };
+
+  // Reset to fresh chat
+  const handleStartFreshChat = () => {
+    setReceivedMessage('');
+    setUserIntent('');
+    setConversationHistory([]);
+    setSelectedSentReply('');
+    setIsContinuingChat(false);
+    setSmartReplies([]);
+    setHasGenerated(false);
+    setNextIncomingMessage('');
+    setNextUserIntent('');
+    setDecodedExplanation(null);
+    syncCurrentChatState({
+      receivedMessage: '',
+      userIntent: '',
+      conversationHistory: [],
+      selectedSentReply: '',
+      isContinuingChat: false,
+      smartReplies: [],
+      hasGenerated: false,
+      nextIncomingMessage: '',
+      nextUserIntent: ''
+    });
+  };
+
+  return (
+    <div className="simple-tool-container" id="assistant-tool">
+      {/* =========================================================
+          TOP FEATURE MODE SWITCHER: Smart Chat vs Kalesh vs Meme Soundboard
+          ========================================================= */}
+      <div className="feature-mode-switcher-bar" style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '10px',
+        marginBottom: '20px',
+        padding: '6px',
+        background: 'rgba(15, 23, 42, 0.85)',
+        border: '1px solid rgba(255, 255, 255, 0.12)',
+        borderRadius: '16px',
+        backdropFilter: 'blur(12px)',
+        flexWrap: 'wrap'
+      }}>
+        <button
+          type="button"
+          onClick={() => {
+            setFeatureMode('chat');
+            if (replyVibe === 'kalesh') setReplyVibe('friendly');
+          }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            borderRadius: '12px',
+            border: 'none',
+            background: featureMode === 'chat' ? 'var(--primary-gradient)' : 'transparent',
+            color: featureMode === 'chat' ? '#FFFFFF' : '#94A3B8',
+            fontWeight: 700,
+            fontSize: '0.88rem',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+            boxShadow: featureMode === 'chat' ? '0 4px 14px rgba(99, 102, 241, 0.4)' : 'none'
+          }}
+        >
+          <MessageSquare size={16} />
+          <span>💬 Smart Reply</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFeatureMode('psychology')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            borderRadius: '12px',
+            border: 'none',
+            background: featureMode === 'psychology'
+              ? 'linear-gradient(135deg, #06B6D4 0%, #6366F1 100%)'
+              : 'transparent',
+            color: featureMode === 'psychology' ? '#FFFFFF' : '#94A3B8',
+            fontWeight: 700,
+            fontSize: '0.88rem',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+            boxShadow: featureMode === 'psychology' ? '0 4px 14px rgba(6, 182, 212, 0.4)' : 'none'
+          }}
+        >
+          <Brain size={16} />
+          <span>🧠 Mind Reader</span>
+          <span style={{
+            fontSize: '0.68rem',
+            padding: '2px 7px',
+            background: 'rgba(255, 255, 255, 0.22)',
+            borderRadius: '20px',
+            textTransform: 'uppercase',
+            fontWeight: 800
+          }}>New ✨</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFeatureMode('opener')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            borderRadius: '12px',
+            border: 'none',
+            background: featureMode === 'opener'
+              ? 'linear-gradient(135deg, #EC4899 0%, #8B5CF6 100%)'
+              : 'transparent',
+            color: featureMode === 'opener' ? '#FFFFFF' : '#94A3B8',
+            fontWeight: 700,
+            fontSize: '0.88rem',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+            boxShadow: featureMode === 'opener' ? '0 4px 14px rgba(236, 72, 153, 0.4)' : 'none'
+          }}
+        >
+          <Camera size={16} />
+          <span>📸 Pehla DM / Story</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setFeatureMode('kalesh');
+            handleSelectVibe('kalesh');
+          }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            borderRadius: '12px',
+            border: 'none',
+            background: featureMode === 'kalesh'
+              ? 'linear-gradient(135deg, #EF4444 0%, #F59E0B 100%)'
+              : 'transparent',
+            color: featureMode === 'kalesh' ? '#FFFFFF' : '#94A3B8',
+            fontWeight: 700,
+            fontSize: '0.88rem',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+            boxShadow: featureMode === 'kalesh' ? '0 4px 14px rgba(239, 68, 68, 0.4)' : 'none'
+          }}
+        >
+          <Flame size={16} />
+          <span>💥 Kalesh & Roast Mode</span>
+          <span style={{
+            fontSize: '0.68rem',
+            padding: '2px 7px',
+            background: 'rgba(255, 255, 255, 0.22)',
+            borderRadius: '20px',
+            textTransform: 'uppercase',
+            fontWeight: 800
+          }}>Hot 🔥</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFeatureMode('soundboard')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            borderRadius: '12px',
+            border: 'none',
+            background: featureMode === 'soundboard'
+              ? 'linear-gradient(135deg, #10B981 0%, #06B6D4 100%)'
+              : 'transparent',
+            color: featureMode === 'soundboard' ? '#FFFFFF' : '#94A3B8',
+            fontWeight: 700,
+            fontSize: '0.88rem',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+            boxShadow: featureMode === 'soundboard' ? '0 4px 14px rgba(16, 185, 129, 0.4)' : 'none'
+          }}
+        >
+          <Volume2 size={16} />
+          <span>🔊 Meme Soundboard</span>
+          <span style={{
+            fontSize: '0.68rem',
+            padding: '2px 7px',
+            background: 'rgba(255, 255, 255, 0.22)',
+            borderRadius: '20px',
+            textTransform: 'uppercase',
+            fontWeight: 800
+          }}>New 📢</span>
+        </button>
+      </div>
+
+      {/* If Meme Soundboard or Opener Tab is selected */}
+      {featureMode === 'soundboard' ? (
+        <div style={{ marginTop: '10px' }}>
+          <MemeSoundboard
+            onSelectForKalesh={handleLoadMemeIntoKalesh}
+            triggerToast={onCopied}
+          />
+        </div>
+      ) : featureMode === 'opener' ? (
+        <div style={{ marginTop: '10px' }}>
+          <IcebreakerGenerator
+            triggerToast={onCopied}
+            onOpenStoryCard={setStoryCardData}
+          />
+        </div>
+      ) : featureMode === 'psychology' ? (
+        <div style={{ marginTop: '10px' }}>
+          <PsychologyAnalyzer
+            triggerToast={onCopied}
+            onOpenStoryCard={setStoryCardData}
+          />
+        </div>
+      ) : (
+        /* Focused Single-Column Layout for Chat & Kalesh */
+        <div style={{ maxWidth: '880px', margin: '0 auto' }}>
+        <div className="assistant-main-col">
+          {/* Clean Top Utility Strip: Text vs Screenshot + Collapsible Chats, Saved, More Style */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '10px',
+            marginBottom: '14px',
+            padding: '10px 12px',
+            background: 'rgba(15, 23, 42, 0.72)',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            borderRadius: '14px'
+          }}>
+            {/* Input Type Switcher */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={() => setInputMode('text')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 12px',
+                  borderRadius: '9px',
+                  border: inputMode === 'text' ? '1px solid rgba(129, 140, 248, 0.6)' : '1px solid transparent',
+                  background: inputMode === 'text' ? 'rgba(99, 102, 241, 0.25)' : 'rgba(255,255,255,0.04)',
+                  color: inputMode === 'text' ? '#FFFFFF' : '#94A3B8',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                <MessageSquare size={14} />
+                <span>📝 Type / Paste Text</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setInputMode('screenshot')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 12px',
+                  borderRadius: '9px',
+                  border: inputMode === 'screenshot' ? '1px solid rgba(236, 72, 153, 0.6)' : '1px solid transparent',
+                  background: inputMode === 'screenshot' ? 'rgba(236, 72, 153, 0.24)' : 'rgba(255,255,255,0.04)',
+                  color: inputMode === 'screenshot' ? '#FBCFE8' : '#94A3B8',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                <Camera size={14} />
+                <span>📸 Chat Screenshot</span>
+              </button>
+            </div>
+
+            {/* Optional Tools: Saved, Chats, Style */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setIsSavedModalOpen(true)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 10px',
+                  borderRadius: '9px',
+                  border: '1px solid rgba(245, 158, 11, 0.35)',
+                  background: 'rgba(245, 158, 11, 0.1)',
+                  color: '#FDE68A',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+                title="View your saved replies"
+              >
+                <Star size={13} color="#FBBF24" />
+                <span>Saved ({savedRepliesList.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowChatsBar(prev => !prev)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 10px',
+                  borderRadius: '9px',
+                  border: showChatsBar ? '1px solid rgba(129, 140, 248, 0.5)' : '1px solid rgba(255, 255, 255, 0.12)',
+                  background: showChatsBar ? 'rgba(99, 102, 241, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                  color: showChatsBar ? '#E0E7FF' : '#CBD5E1',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+                title="Manage separate chats for different people"
+              >
+                <Users size={13} color="#818CF8" />
+                <span>Chats ({chats.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowAdvancedStyle(prev => !prev)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 10px',
+                  borderRadius: '9px',
+                  border: showAdvancedStyle ? '1px solid rgba(16, 185, 129, 0.5)' : '1px solid rgba(255, 255, 255, 0.12)',
+                  background: showAdvancedStyle ? 'rgba(16, 185, 129, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+                  color: showAdvancedStyle ? '#A7F3D0' : '#CBD5E1',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+                title="Change city vibe & chat shortcuts"
+              >
+                <Sliders size={13} color="#34D399" />
+                <span>Style ({activeRegionalMeta?.emoji})</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Collapsible Style Drawer (City Vibe + Chat Shortcuts) */}
+          {showAdvancedStyle && (
+            <div style={{
+              marginBottom: '14px',
+              padding: '14px 16px',
+              background: 'rgba(15, 23, 42, 0.85)',
+              border: '1px solid rgba(16, 185, 129, 0.3)',
+              borderRadius: '14px',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '12px'
+            }}>
+              <div>
+                <label htmlFor="sidebar-state-select" className="sidebar-field-label" style={{ marginBottom: '6px' }}>
+                  <MapPin size={14} color="#F43F5E" />
+                  <span>City / Regional Vibe:</span>
+                </label>
+                <select
+                  id="sidebar-state-select"
+                  className="sidebar-select-dropdown"
+                  value={regionalVibe}
+                  onChange={(e) => handleSelectRegionalVibe(e.target.value)}
+                >
+                  {SUPPORTED_REGIONAL_VIBES.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.emoji} {v.label} — {v.desc}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="sidebar-style-select" className="sidebar-field-label" style={{ marginBottom: '6px' }}>
+                  <Zap size={14} color="#10B981" />
+                  <span>Writing Style:</span>
+                </label>
+                <select
+                  id="sidebar-style-select"
+                  className="sidebar-select-dropdown"
+                  value={textStyle}
+                  onChange={(e) => handleSelectTextStyle(e.target.value)}
+                >
+                  {SUPPORTED_TEXT_STYLES.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.emoji} {st.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* Active Conversations (Collapsible Multi-Person Mode) */}
+          {(showChatsBar || isContinuingChat) && (
+          <div className="active-chats-bar-wrapper" style={{
+            marginBottom: '16px',
+            padding: '12px 14px',
+            background: 'rgba(15, 23, 42, 0.75)',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            borderRadius: '14px',
+            backdropFilter: 'blur(10px)'
+          }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '10px',
+              flexWrap: 'wrap',
+              gap: '8px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Users size={16} color="#818CF8" />
+                <span style={{ fontWeight: 700, fontSize: '0.86rem', color: '#F8FAFC' }}>
+                  Active Conversations:
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.74rem', color: '#94A3B8' }}>
+                  Tone and conversation history are saved independently for each chat
+                </span>
+
+                {/* Explicit Rename Active Chat Button */}
+                {activeChat && (
+                  <button
+                    type="button"
+                    onClick={(e) => handleStartRename(e, activeChat)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      background: 'rgba(99, 102, 241, 0.18)',
+                      border: '1px solid rgba(129, 140, 248, 0.4)',
+                      borderRadius: '6px',
+                      padding: '3px 9px',
+                      color: '#C7D2FE',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease'
+                    }}
+                    title={`Rename active conversation: "${activeChat.name}"`}
+                  >
+                    <Pencil size={11} color="#818CF8" />
+                    <span>Rename Active Chat</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Scrollable Tabs Row */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              overflowX: 'auto',
+              paddingBottom: '4px',
+              scrollbarWidth: 'none'
+            }}>
+              {chats.map((c) => {
+                const isActive = c.id === activeChatId;
+                const isEditing = editingChatId === c.id;
+                const emoji = getToneEmoji(isActive ? replyVibe : c.tone);
+
+                return (
+                  <div
+                    key={c.id}
+                    onClick={() => handleSwitchChat(c.id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '7px 12px',
+                      borderRadius: '10px',
+                      cursor: 'pointer',
+                      border: isActive
+                        ? '1px solid rgba(168, 85, 247, 0.65)'
+                        : '1px solid rgba(255, 255, 255, 0.08)',
+                      background: isActive
+                        ? 'linear-gradient(135deg, rgba(99, 102, 241, 0.35) 0%, rgba(168, 85, 247, 0.3) 100%)'
+                        : 'rgba(255, 255, 255, 0.04)',
+                      color: isActive ? '#FFFFFF' : '#94A3B8',
+                      fontWeight: isActive ? 600 : 500,
+                      fontSize: '0.84rem',
+                      boxShadow: isActive ? '0 0 14px rgba(99, 102, 241, 0.28)' : 'none',
+                      transition: 'all 0.18s ease',
+                      flexShrink: 0
+                    }}
+                  >
+                    <span>{emoji}</span>
+
+                    {isEditing ? (
+                      <div
+                        style={{ display: 'flex', alignItems: 'center', gap: '5px' }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="text"
+                          value={editingNameValue}
+                          autoFocus
+                          onChange={(e) => setEditingNameValue(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleSaveRename(c.id);
+                            if (e.key === 'Escape') setEditingChatId(null);
+                          }}
+                          placeholder="Chat name..."
+                          style={{
+                            background: 'rgba(0, 0, 0, 0.85)',
+                            border: '1.5px solid #818CF8',
+                            borderRadius: '5px',
+                            color: '#FFF',
+                            fontSize: '0.82rem',
+                            padding: '3px 8px',
+                            outline: 'none',
+                            width: '130px',
+                            fontWeight: 600
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleSaveRename(c.id)}
+                          title="Save name (Enter)"
+                          style={{
+                            background: '#10B981',
+                            border: 'none',
+                            color: '#FFF',
+                            borderRadius: '4px',
+                            padding: '3px 6px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
+                          }}
+                        >
+                          <Check size={12} strokeWidth={3} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingChatId(null)}
+                          title="Cancel (Esc)"
+                          style={{
+                            background: 'rgba(239, 68, 68, 0.25)',
+                            border: '1px solid rgba(239, 68, 68, 0.5)',
+                            color: '#F87171',
+                            borderRadius: '4px',
+                            padding: '3px 6px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
+                          }}
+                        >
+                          <X size={12} strokeWidth={3} />
+                        </button>
+                      </div>
+                    ) : (
+                      <span
+                        onDoubleClick={(e) => handleStartRename(e, c)}
+                        title="Double-click to rename"
+                        style={{ whiteSpace: 'nowrap', userSelect: 'none' }}
+                      >
+                        {c.name}
+                      </span>
+                    )}
+
+                    {/* Edit / Rename Button on Tab */}
+                    {!isEditing && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleStartRename(e, c)}
+                        title={`Rename "${c.name}"`}
+                        style={{
+                          background: isActive ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.05)',
+                          border: isActive ? '1px solid rgba(255, 255, 255, 0.22)' : '1px solid rgba(255, 255, 255, 0.08)',
+                          color: isActive ? '#E0E7FF' : '#94A3B8',
+                          cursor: 'pointer',
+                          padding: '2px 6px',
+                          borderRadius: '5px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          transition: 'all 0.15s ease'
+                        }}
+                      >
+                        <Pencil size={10} />
+                        {isActive && <span>Rename</span>}
+                      </button>
+                    )}
+
+                    {/* Close Tab (only if more than 1 tab) */}
+                    {chats.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteChat(e, c.id)}
+                        title="Close this chat tab"
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: isActive ? '#F87171' : '#64748B',
+                          cursor: 'pointer',
+                          padding: '2px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          borderRadius: '50%'
+                        }}
+                      >
+                        <X size={12} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* Plus Add New Tab Button */}
+              <button
+                type="button"
+                onClick={() => handleAddNewChat('flirty')}
+                title="Start conversation with another person"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '7px 12px',
+                  borderRadius: '10px',
+                  border: '1px dashed rgba(255, 255, 255, 0.25)',
+                  background: 'rgba(255, 255, 255, 0.04)',
+                  color: '#38BDF8',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  transition: 'all 0.2s'
+                }}
+              >
+                <Plus size={14} />
+                <span>➕ Add Person</span>
+              </button>
+            </div>
+          </div>
+          )}
+
+          {/* =========================================================
+              KALESH & SAVAGE ROAST MODE HIGHLIGHT BANNER
+              ========================================================= */}
+          {(featureMode === 'kalesh' || replyVibe === 'kalesh') && (
+            <div style={{
+              marginBottom: '16px',
+              padding: '14px 16px',
+              background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.18) 0%, rgba(245, 158, 11, 0.14) 100%)',
+              border: '1px solid rgba(239, 68, 68, 0.4)',
+              borderRadius: '14px',
+              boxShadow: '0 4px 20px rgba(239, 68, 68, 0.15)'
+            }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '8px',
+                marginBottom: '10px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Flame size={20} color="#EF4444" />
+                  <div>
+                    <span style={{ fontWeight: 800, fontSize: '0.92rem', color: '#F8FAFC' }}>
+                      💥 Kalesh & Savage Roast Mode Active
+                    </span>
+                    <span style={{
+                      marginLeft: '8px',
+                      fontSize: '0.7rem',
+                      padding: '2px 7px',
+                      background: 'rgba(239, 68, 68, 0.3)',
+                      color: '#FCA5A5',
+                      borderRadius: '10px',
+                      fontWeight: 700
+                    }}>
+                      Brutal Comebacks
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFeatureMode('soundboard')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    background: 'rgba(255, 255, 255, 0.1)',
+                    border: '1px solid rgba(255, 255, 255, 0.25)',
+                    borderRadius: '8px',
+                    padding: '4px 10px',
+                    color: '#FEF08A',
+                    fontSize: '0.74rem',
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Volume2 size={13} color="#F59E0B" />
+                  <span>Browse Meme Soundboard 📢</span>
+                </button>
+              </div>
+              <div style={{ fontSize: '0.78rem', color: '#CBD5E1', marginBottom: '10px' }}>
+                Group chats me dosto ki bolti band karni ho ya kisi rude message ka brutal reply dena ho — select a scenario below:
+              </div>
+
+              {/* Quick Roast Scenarios */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {[
+                  { label: '🥊 Dost bohot flex kar raha hai', msg: 'Bhai maine nayi gaadi aur iPhone le liya tu kya kar raha hai?', intent: 'Iska ghamand todne wala savage desi roast do' },
+                  { label: '🤦‍♂️ Arey kehna kya chahte ho', msg: 'Ekdum confusing aur faltu lamba message aaya hai', intent: 'Chatur style me roast karo ki kehna kya chahte ho bhai' },
+                  { label: '🦈 Bhai kya kar raha hai tu', msg: 'Dost koi ajeeb si bakwaas scheme bata raha hai', intent: 'Ashneer Grover style brutal reality check do' },
+                  { label: '🧊 Ex / Rude cold shutdown', msg: 'Hey, missed me? Ya koi attitude dikha raha hai', intent: 'Aisa cold savage burn do ki aage bolne ki himmat na ho' },
+                  { label: '👑 I am out of your league', msg: 'Koi oversmart ban raha hai', intent: 'Classy way me bol do I am out of your league' }
+                ].map((scen, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setReceivedMessage(scen.msg);
+                      setUserIntent(scen.intent);
+                      if (onCopied) onCopied(`Loaded: ${scen.label}`);
+                    }}
+                    style={{
+                      background: 'rgba(15, 23, 42, 0.7)',
+                      border: '1px solid rgba(239, 68, 68, 0.3)',
+                      borderRadius: '7px',
+                      padding: '4px 9px',
+                      color: '#FED7AA',
+                      fontSize: '0.74rem',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    {scen.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              VIEW A: INITIAL FIRST MESSAGE FORM
+              ========================================================= */}
+          {!isContinuingChat ? (
+            <div className="chat-initial-form">
+              {inputMode === 'screenshot' ? (
+                /* Screenshot / Image Mode directly in Main Area */
+                <div className="screenshot-main-content-flow">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={handleImageFileChange}
+                  />
+                  {!screenshotImage ? (
+                    <div
+                      className="screenshot-main-empty-notice"
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const file = e.dataTransfer.files?.[0];
+                        if (file) {
+                          const reader = new FileReader();
+                          reader.onload = (event) => {
+                            setScreenshotImage(event.target.result);
+                            setScreenshotMime(file.type || 'image/png');
+                            setDetectedContext(null);
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                    >
+                      <Camera size={36} color="#EC4899" style={{ margin: '0 auto 10px' }} />
+                      <h4 style={{ color: '#F8FAFC', margin: '0 0 6px', fontSize: '1rem', fontWeight: 700 }}>
+                        📸 1. Chat Screenshot Upload Karein
+                      </h4>
+                      <p style={{ color: '#94A3B8', fontSize: '0.84rem', margin: '0 0 16px', maxWidth: '460px', marginInline: 'auto', lineHeight: '1.45' }}>
+                        WhatsApp ya Instagram chat ka screenshot yahan upload/drop karein (ya <strong>Ctrl + V</strong> paste karein). AI chat padhkar best replies bana dega.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        style={{
+                          background: 'linear-gradient(135deg, rgba(236, 72, 153, 0.25) 0%, rgba(139, 92, 246, 0.25) 100%)',
+                          border: '1px solid rgba(236, 72, 153, 0.5)',
+                          color: '#FBCFE8',
+                          padding: '10px 20px',
+                          borderRadius: '10px',
+                          fontSize: '0.86rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '7px'
+                        }}
+                      >
+                        <UploadCloud size={16} />
+                        <span>Choose Screenshot</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Inline Screenshot Preview */}
+                      <div style={{
+                        position: 'relative',
+                        background: '#020617',
+                        border: '1px solid rgba(236, 72, 153, 0.35)',
+                        borderRadius: '12px',
+                        overflow: 'hidden',
+                        marginBottom: '14px'
+                      }}>
+                        <img
+                          src={screenshotImage}
+                          alt="Screenshot Preview"
+                          style={{
+                            maxHeight: '210px',
+                            width: '100%',
+                            objectFit: 'contain',
+                            display: 'block'
+                          }}
+                        />
+                        <div style={{
+                          position: 'absolute',
+                          top: '8px',
+                          right: '8px',
+                          display: 'flex',
+                          gap: '6px'
+                        }}>
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            style={{
+                              background: 'rgba(15, 23, 42, 0.85)',
+                              color: '#FFF',
+                              border: '1px solid rgba(255,255,255,0.25)',
+                              padding: '4px 10px',
+                              borderRadius: '6px',
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Change
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleClearScreenshot}
+                            style={{
+                              background: 'rgba(239, 68, 68, 0.9)',
+                              color: '#FFF',
+                              border: 'none',
+                              padding: '4px 8px',
+                              borderRadius: '6px',
+                              cursor: 'pointer'
+                            }}
+                            title="Remove screenshot"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Detected Context Banner */}
+                      {detectedContext && (
+                        <div style={{
+                          background: 'rgba(99, 102, 241, 0.12)',
+                          border: '1px solid rgba(99, 102, 241, 0.3)',
+                          borderRadius: '10px',
+                          padding: '12px 14px',
+                          marginBottom: '14px',
+                          fontSize: '0.85rem'
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#818CF8', fontWeight: 600, marginBottom: '4px' }}>
+                            <MessageSquare size={14} />
+                            <span>Detected Last Message from {detectedContext.sender}:</span>
+                          </div>
+                          <div style={{ color: '#F8FAFC', fontStyle: 'italic', fontWeight: 500 }}>
+                            "{detectedContext.message}"
+                          </div>
+                          {detectedContext.summary && (
+                            <div style={{ color: '#94A3B8', fontSize: '0.78rem', marginTop: '4px' }}>
+                              Context: {detectedContext.summary}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Optional Hint */}
+                      <div className="simple-input-label-row">
+                        <label htmlFor="screenshot-intent-input" className="simple-field-label">
+                          What Do You Want to Convey? <span className="optional-tag">Optional</span>
+                        </label>
+                        {userIntent && (
+                          <button
+                            type="button"
+                            className="simple-clear-btn"
+                            onClick={() => setUserIntent('')}
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="simple-textarea-wrapper">
+                        <textarea
+                          id="screenshot-intent-input"
+                          className="simple-textarea optional-input"
+                          rows={2}
+                          value={userIntent}
+                          onChange={(e) => setUserIntent(e.target.value)}
+                          placeholder="Optional: kya bolna chahte ho? (e.g., 'Kal coffee ke liye haan bol do')..."
+                        />
+                      </div>
+
+                      {/* Quick Language & Mood Pills for Screenshot Mode */}
+                      <div style={{
+                        marginTop: '12px',
+                        padding: '10px 12px',
+                        background: 'rgba(15, 23, 42, 0.55)',
+                        border: '1px solid rgba(255, 255, 255, 0.08)',
+                        borderRadius: '12px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '8px'
+                      }}>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          {SUPPORTED_REPLY_LANGUAGES.map((l) => (
+                            <button
+                              key={l.code}
+                              type="button"
+                              onClick={() => handleSelectLanguage(l.code)}
+                              style={{
+                                padding: '4px 10px',
+                                borderRadius: '9999px',
+                                border: outputLang === l.code ? '1px solid #818CF8' : '1px solid rgba(148, 163, 184, 0.22)',
+                                background: outputLang === l.code ? 'rgba(99, 102, 241, 0.28)' : 'rgba(15, 23, 42, 0.6)',
+                                color: outputLang === l.code ? '#FFFFFF' : '#94A3B8',
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {l.flag} {l.label}
+                            </button>
+                          ))}
+                        </div>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          {vibes.map((v) => (
+                            <button
+                              key={v.id}
+                              type="button"
+                              onClick={() => handleSelectVibe(v.id)}
+                              style={{
+                                padding: '4px 10px',
+                                borderRadius: '9999px',
+                                border: replyVibe === v.id ? '1px solid #EC4899' : '1px solid rgba(148, 163, 184, 0.2)',
+                                background: replyVibe === v.id ? 'rgba(236, 72, 153, 0.25)' : 'rgba(15, 23, 42, 0.55)',
+                                color: replyVibe === v.id ? '#FFFFFF' : '#CBD5E1',
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {v.emoji} {v.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Screenshot Generate Button */}
+                      <button
+                        type="button"
+                        className="simple-generate-btn"
+                        style={{
+                          background: 'linear-gradient(135deg, #EC4899 0%, #8B5CF6 50%, #6366F1 100%)',
+                          boxShadow: '0 4px 18px rgba(236, 72, 153, 0.35)',
+                          marginTop: '10px'
+                        }}
+                        onClick={handleGenerateFromScreenshot}
+                        disabled={isGenerating || !screenshotImage}
+                      >
+                        <Sparkles size={18} />
+                        <span>
+                          {isGenerating
+                            ? '✨ Vision AI is analyzing chat & drafting replies...'
+                            : 'Analyze Screenshot & Generate Replies'}
+                        </span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              ) : (
+                /* Traditional Text Form */
+                <>
+                  {/* Field 1: Incoming message */}
+                  <div className="simple-input-label-row">
+                    <label htmlFor="received-msg-input" className="simple-field-label">
+                      1. Unka message kya aaya? <span style={{ fontSize: '0.75rem', color: '#94A3B8', fontWeight: 400 }}>(Paste karein)</span>
+                    </label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <VoiceMicButton
+                        onTranscript={(text) => handleMessageChange(receivedMessage ? `${receivedMessage} ${text}` : text)}
+                        onNotify={onCopied}
+                        label="Bol ke likhein"
+                      />
+                      {receivedMessage && (
+                        <button
+                          type="button"
+                          className="simple-clear-btn"
+                          onClick={() => handleMessageChange('')}
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="simple-textarea-wrapper">
+                    <textarea
+                      id="received-msg-input"
+                      className="simple-textarea"
+                      rows={2}
+                      value={receivedMessage}
+                      onChange={(e) => handleMessageChange(e.target.value)}
+                      placeholder="Unka WhatsApp ya Insta message paste karein... (e.g., 'Are you free tomorrow evening?')"
+                    />
+                  </div>
+
+                  {/* 🔍 Decoder / Explain in Hindi button & card */}
+                  {receivedMessage.trim() && (
+                    <div style={{ marginTop: '8px', marginBottom: '4px' }}>
+                      {!decodedExplanation ? (
+                        <button
+                          type="button"
+                          onClick={() => handleDecodeMessage()}
+                          disabled={isDecoding}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '5px 12px',
+                            borderRadius: '7px',
+                            background: 'rgba(99, 102, 241, 0.12)',
+                            color: '#A5B4FC',
+                            border: '1px solid rgba(99, 102, 241, 0.3)',
+                            fontSize: '0.8rem',
+                            fontWeight: 600,
+                            cursor: isDecoding ? 'wait' : 'pointer',
+                            transition: 'all 0.2s ease'
+                          }}
+                        >
+                          <HelpCircle size={14} color="#818CF8" />
+                          <span>{isDecoding ? 'Decoding meaning in Hindi...' : '🔍 Iska matlab samjho (Explain in Hindi)'}</span>
+                        </button>
+                      ) : (
+                        <div style={{
+                          background: 'rgba(15, 23, 42, 0.85)',
+                          border: '1px solid rgba(99, 102, 241, 0.35)',
+                          borderRadius: '10px',
+                          padding: '12px 14px',
+                          fontSize: '0.82rem',
+                          color: '#E2E8F0',
+                          lineHeight: 1.5,
+                          boxShadow: '0 4px 16px rgba(0,0,0,0.25)'
+                        }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <span style={{ fontWeight: 700, color: '#A5B4FC', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <Lightbulb size={14} color="#FBBF24" /> Message Breakdown
+                              </span>
+                              <span style={{
+                                background: '#312E81',
+                                color: '#C7D2FE',
+                                padding: '2px 8px',
+                                borderRadius: '9999px',
+                                fontSize: '0.72rem',
+                                fontWeight: 600
+                              }}>
+                                {decodedExplanation.detectedTone}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setDecodedExplanation(null)}
+                              style={{
+                                background: 'transparent',
+                                border: 'none',
+                                color: '#94A3B8',
+                                cursor: 'pointer',
+                                fontSize: '0.75rem',
+                                padding: '2px 6px'
+                              }}
+                            >
+                              ✕ Close
+                            </button>
+                          </div>
+                          <div style={{ marginBottom: '6px' }}>
+                            <strong style={{ color: '#FCD34D' }}>Asli Matlab: </strong>
+                            <span>{decodedExplanation.meaningInHindi}</span>
+                          </div>
+                          {decodedExplanation.vibeNote && (
+                            <div style={{ marginBottom: '6px', color: '#CBD5E1', fontSize: '0.78rem' }}>
+                              <strong style={{ color: '#67E8F9' }}>Vibe Check: </strong>
+                              <span>{decodedExplanation.vibeNote}</span>
+                            </div>
+                          )}
+                          {decodedExplanation.suggestedAction && (
+                            <div style={{ color: '#6EE7B7', fontSize: '0.78rem' }}>
+                              <strong style={{ color: '#34D399' }}>💡 Best Way to Reply: </strong>
+                              <span>{decodedExplanation.suggestedAction}</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 💡 Quick 1-Tap Intent Ideas */}
+                  <div style={{ marginTop: '14px', marginBottom: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                      <span style={{ fontSize: '0.78rem', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <Sparkles size={13} color="#F59E0B" />
+                        <strong style={{ color: '#E2E8F0' }}>Quick Ideas:</strong> Kya reply dena chahte ho? (1-Tap):
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {(QUICK_INTENTS[replyVibe] || QUICK_INTENTS.friendly).map((chip, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => handleSelectQuickIntent(chip.hint)}
+                          style={{
+                            background: userIntent === chip.hint ? 'rgba(79, 70, 229, 0.45)' : 'rgba(30, 41, 59, 0.7)',
+                            color: userIntent === chip.hint ? '#FFFFFF' : '#CBD5E1',
+                            border: userIntent === chip.hint ? '1px solid #818CF8' : '1px solid rgba(148, 163, 184, 0.2)',
+                            borderRadius: '7px',
+                            padding: '4px 10px',
+                            fontSize: '0.74rem',
+                            fontWeight: userIntent === chip.hint ? 600 : 500,
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          {chip.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* ✍️ Broken / Rough English Reassurance Note */}
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    marginBottom: '6px',
+                    fontSize: '0.74rem',
+                    color: '#94A3B8'
+                  }}>
+                    <span style={{ color: '#38BDF8' }}>✍️</span>
+                    <span>Rough / Broken English ya Hinglish me socho? Yahan freely type karo, Replyza ise Fluent English bana dega!</span>
+                  </div>
+
+                  {/* Field 2 (OPTIONAL): What you want to say / feeling */}
+                  <div className="simple-input-label-row">
+                    <label htmlFor="user-intent-input" className="simple-field-label">
+                      2. Aap kya bolna chahte ho? <span className="optional-tag">Optional</span>
+                    </label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <VoiceMicButton
+                        onTranscript={(text) => handleIntentChange(userIntent ? `${userIntent} ${text}` : text)}
+                        onNotify={onCopied}
+                        label="Bol ke btao 🎤"
+                      />
+                      {userIntent && (
+                        <button
+                          type="button"
+                          className="simple-clear-btn"
+                          onClick={() => handleIntentChange('')}
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="simple-textarea-wrapper">
+                    <textarea
+                      id="user-intent-input"
+                      className="simple-textarea optional-input"
+                      rows={2}
+                      value={userIntent}
+                      onChange={(e) => handleIntentChange(e.target.value)}
+                      placeholder="Hindi/Hinglish me apni baat likhein (e.g., 'Kal shaam ko free hu milte hain') — khaali chhodne par AI khud best reply soch lega!"
+                    />
+                  </div>
+
+                  {/* Step 3: Simple Language & Mood Pills right above Generate */}
+                  <div style={{
+                    marginTop: '14px',
+                    padding: '12px 14px',
+                    background: 'rgba(15, 23, 42, 0.55)',
+                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    borderRadius: '12px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#E2E8F0' }}>
+                        3. Reply kaisa aur kis bhasha me chahiye?
+                      </span>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        {SUPPORTED_REPLY_LANGUAGES.map((l) => (
+                          <button
+                            key={l.code}
+                            type="button"
+                            onClick={() => handleSelectLanguage(l.code)}
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: '9999px',
+                              border: outputLang === l.code ? '1px solid #818CF8' : '1px solid rgba(148, 163, 184, 0.22)',
+                              background: outputLang === l.code ? 'rgba(99, 102, 241, 0.28)' : 'rgba(15, 23, 42, 0.6)',
+                              color: outputLang === l.code ? '#FFFFFF' : '#94A3B8',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {l.flag} {l.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      {vibes.map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => handleSelectVibe(v.id)}
+                          style={{
+                            padding: '5px 11px',
+                            borderRadius: '9999px',
+                            border: replyVibe === v.id
+                              ? (v.id === 'kalesh' ? '1px solid #EF4444' : '1px solid #A855F7')
+                              : '1px solid rgba(148, 163, 184, 0.2)',
+                            background: replyVibe === v.id
+                              ? (v.id === 'kalesh' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(168, 85, 247, 0.25)')
+                              : 'rgba(15, 23, 42, 0.55)',
+                            color: replyVibe === v.id ? '#FFFFFF' : '#CBD5E1',
+                            fontSize: '0.76rem',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {v.emoji} {v.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Generate Button */}
+                  <button
+                    type="button"
+                    className="simple-generate-btn"
+                    onClick={() => handleGenerate(0)}
+                    disabled={isGenerating}
+                    style={{
+                      marginTop: '14px',
+                      background: replyVibe === 'kalesh' ? 'linear-gradient(135deg, #EF4444 0%, #F59E0B 100%)' : undefined,
+                      boxShadow: replyVibe === 'kalesh' ? '0 4px 15px rgba(239, 68, 68, 0.4)' : undefined
+                    }}
+                  >
+                    {replyVibe === 'kalesh' ? <Flame size={18} /> : <Sparkles size={18} />}
+                    <span>
+                      {isGenerating
+                        ? (replyVibe === 'kalesh' ? 'Savage Roasts Ban Rahe Hain... 🔥' : 'Best Replies Ban Rahe Hain... ✨')
+                        : (replyVibe === 'kalesh' ? '🔥 Savage Comebacks Banao' : '✨ 3 Smart Replies Banao')}
+                    </span>
+                  </button>
+                </>
+              )}
+            </div>
+          ) : (
+            /* =========================================================
+               VIEW B: CONTINUATION MODE (Conversation Thread Active)
+               ========================================================= */
+            <div className="conversation-thread-flow">
+              {/* Header with Fresh Chat button */}
+              <div className="thread-flow-header">
+                <div className="thread-title-group">
+                  <MessageSquare size={16} color="#818CF8" />
+                  <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#FFFFFF' }}>
+                    Conversation History (Chat Flow)
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="thread-fresh-btn"
+                  onClick={handleStartFreshChat}
+                >
+                  <RotateCcw size={13} />
+                  <span>Start Fresh Chat</span>
+                </button>
+              </div>
+
+              {/* Visual Chat Thread Bubbles */}
+              <div className="chat-thread-bubbles-container">
+                {conversationHistory.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className={`chat-bubble-row ${item.sender === 'them' ? 'them-row' : 'you-row'}`}
+                  >
+                    <div className={`chat-bubble ${item.sender === 'them' ? 'them-bubble' : 'you-bubble'}`}>
+                      <div className="bubble-sender-name">
+                        {item.sender === 'them' ? '💬 They said:' : '✨ You replied:'}
+                      </div>
+                      <div className="bubble-text">"{item.text}"</div>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Live bubble showing the new message typed into "What Did They Reply Next?" */}
+                {nextIncomingMessage.trim() && (
+                  <div className="chat-bubble-row them-row">
+                    <div
+                      className="chat-bubble them-bubble"
+                      style={{ border: '1px solid rgba(56, 189, 248, 0.5)' }}
+                    >
+                      <div className="bubble-sender-name" style={{ color: '#7DD3FC' }}>
+                        💬 They replied next (Current):
+                      </div>
+                      <div className="bubble-text">"{nextIncomingMessage.trim()}"</div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Follow-up Question Inputs */}
+              <div className="followup-box-wrapper">
+                <div className="simple-input-label-row">
+                  <label htmlFor="next-incoming-input" className="simple-field-label">
+                    What Did They Reply Next?
+                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <VoiceMicButton
+                      onTranscript={(text) => setNextIncomingMessage(prev => (prev ? `${prev} ${text}` : text))}
+                      onNotify={onCopied}
+                      label="Bol ke likhein"
+                    />
+                    {nextIncomingMessage && (
+                      <button
+                        type="button"
+                        className="simple-clear-btn"
+                        onClick={() => setNextIncomingMessage('')}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="simple-textarea-wrapper">
+                  <textarea
+                    id="next-incoming-input"
+                    className="simple-textarea"
+                    rows={2}
+                    value={nextIncomingMessage}
+                    onChange={(e) => {
+                      setNextIncomingMessage(e.target.value);
+                      if (decodedExplanation) setDecodedExplanation(null);
+                    }}
+                    placeholder="What did they say next? (e.g., 'Haha dinner sounds great! Where should we go?', 'What time works for you?')"
+                  />
+                </div>
+
+                {/* 🔍 Decoder / Explain in Hindi for Continuation Turn */}
+                {nextIncomingMessage.trim() && (
+                  <div style={{ marginTop: '8px', marginBottom: '4px' }}>
+                    {!decodedExplanation ? (
+                      <button
+                        type="button"
+                        onClick={() => handleDecodeMessage(nextIncomingMessage)}
+                        disabled={isDecoding}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '5px 12px',
+                          borderRadius: '7px',
+                          background: 'rgba(99, 102, 241, 0.12)',
+                          color: '#A5B4FC',
+                          border: '1px solid rgba(99, 102, 241, 0.3)',
+                          fontSize: '0.8rem',
+                          fontWeight: 600,
+                          cursor: isDecoding ? 'wait' : 'pointer',
+                          transition: 'all 0.2s ease'
+                        }}
+                      >
+                        <HelpCircle size={14} color="#818CF8" />
+                        <span>{isDecoding ? 'Decoding meaning in Hindi...' : '🔍 Iska matlab samjho (Explain in Hindi)'}</span>
+                      </button>
+                    ) : (
+                      <div style={{
+                        background: 'rgba(15, 23, 42, 0.85)',
+                        border: '1px solid rgba(99, 102, 241, 0.35)',
+                        borderRadius: '10px',
+                        padding: '12px 14px',
+                        fontSize: '0.82rem',
+                        color: '#E2E8F0',
+                        lineHeight: 1.5,
+                        boxShadow: '0 4px 16px rgba(0,0,0,0.25)'
+                      }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <span style={{ fontWeight: 700, color: '#A5B4FC', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <Lightbulb size={14} color="#FBBF24" /> Message Breakdown
+                            </span>
+                            <span style={{
+                              background: '#312E81',
+                              color: '#C7D2FE',
+                              padding: '2px 8px',
+                              borderRadius: '9999px',
+                              fontSize: '0.72rem',
+                              fontWeight: 600
+                            }}>
+                              {decodedExplanation.detectedTone}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setDecodedExplanation(null)}
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              color: '#94A3B8',
+                              cursor: 'pointer',
+                              fontSize: '0.75rem',
+                              padding: '2px 6px'
+                            }}
+                          >
+                            ✕ Close
+                          </button>
+                        </div>
+                        <div style={{ marginBottom: '6px' }}>
+                          <strong style={{ color: '#FCD34D' }}>Asli Matlab: </strong>
+                          <span>{decodedExplanation.meaningInHindi}</span>
+                        </div>
+                        {decodedExplanation.vibeNote && (
+                          <div style={{ marginBottom: '6px', color: '#CBD5E1', fontSize: '0.78rem' }}>
+                            <strong style={{ color: '#67E8F9' }}>Vibe Check: </strong>
+                            <span>{decodedExplanation.vibeNote}</span>
+                          </div>
+                        )}
+                        {decodedExplanation.suggestedAction && (
+                          <div style={{ color: '#6EE7B7', fontSize: '0.78rem' }}>
+                            <strong style={{ color: '#34D399' }}>💡 Best Way to Reply: </strong>
+                            <span>{decodedExplanation.suggestedAction}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 💡 Quick 1-Tap Intent Ideas for Next Turn */}
+                <div style={{ marginTop: '12px', marginBottom: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '0.78rem', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <Sparkles size={13} color="#F59E0B" />
+                      <strong style={{ color: '#E2E8F0' }}>Quick Ideas:</strong> Kya reply dena chahte ho? (1-Tap):
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    {(QUICK_INTENTS[replyVibe] || QUICK_INTENTS.friendly).map((chip, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleSelectQuickIntent(chip.hint)}
+                        style={{
+                          background: nextUserIntent === chip.hint ? 'rgba(79, 70, 229, 0.45)' : 'rgba(30, 41, 59, 0.7)',
+                          color: nextUserIntent === chip.hint ? '#FFFFFF' : '#CBD5E1',
+                          border: nextUserIntent === chip.hint ? '1px solid #818CF8' : '1px solid rgba(148, 163, 184, 0.2)',
+                          borderRadius: '7px',
+                          padding: '4px 10px',
+                          fontSize: '0.74rem',
+                          fontWeight: nextUserIntent === chip.hint ? 600 : 500,
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease'
+                        }}
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Optional Intent for Next Reply */}
+                <div className="simple-input-label-row">
+                  <label htmlFor="next-intent-input" className="simple-field-label">
+                    What Do You Want to Say Next? <span className="optional-tag">Optional</span>
+                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <VoiceMicButton
+                      onTranscript={(text) => setNextUserIntent(prev => (prev ? `${prev} ${text}` : text))}
+                      onNotify={onCopied}
+                      label="Bol ke btao 🎤"
+                    />
+                    {nextUserIntent && (
+                      <button
+                        type="button"
+                        className="simple-clear-btn"
+                        onClick={() => setNextUserIntent('')}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="simple-textarea-wrapper">
+                  <textarea
+                    id="next-intent-input"
+                    className="simple-textarea optional-input"
+                    rows={2}
+                    value={nextUserIntent}
+                    onChange={(e) => setNextUserIntent(e.target.value)}
+                    placeholder="Your next thought (e.g., 'Suggest a rooftop cafe', 'Confirm 8 PM')... Or leave blank to auto-generate!"
+                  />
+                </div>
+
+                {/* Button to Generate Next Reply */}
+                <button
+                  type="button"
+                  className="simple-generate-btn"
+                  onClick={() => handleGenerateNextTurn(0)}
+                  disabled={isGenerating}
+                  style={{
+                    marginTop: '12px',
+                    background: replyVibe === 'kalesh' ? 'linear-gradient(135deg, #EF4444 0%, #F59E0B 100%)' : undefined,
+                    boxShadow: replyVibe === 'kalesh' ? '0 4px 15px rgba(239, 68, 68, 0.4)' : undefined
+                  }}
+                >
+                  {replyVibe === 'kalesh' ? <Flame size={18} /> : <Sparkles size={18} />}
+                  <span>
+                    {isGenerating
+                      ? (replyVibe === 'kalesh' ? 'Generating next savage roast... 🔥' : 'Understanding feeling & generating...')
+                      : (replyVibe === 'kalesh' ? '🔥 Generate Next Savage Comeback' : 'Generate Next Reply')}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              SMART REPLIES RESULTS LIST (Only shown after Generate)
+              ========================================================= */}
+          {hasGenerated && smartReplies && smartReplies.length > 0 && (
+            <div className="simple-results-section">
+              <div className="simple-results-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Sparkles size={16} color="#10B981" />
+                  <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#FFFFFF' }}>
+                    Choose Your Best Reply:
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="simple-refresh-btn"
+                  onClick={() => isContinuingChat ? handleGenerateNextTurn(variationOffset + 1) : handleGenerate(variationOffset + 1)}
+                  title="Shuffle more variations"
+                >
+                  <RefreshCw size={13} />
+                  <span>More Variations</span>
+                </button>
+              </div>
+
+              <div className="simple-replies-list">
+                {smartReplies.map((reply, index) => (
+                  <div key={index} className="simple-reply-card">
+                    <div className="reply-card-top">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span className="reply-tag-badge">
+                          {reply.tag || `Option ${index + 1}`}
+                        </span>
+                        <span className="reply-regional-badge">
+                          {reply.regionalBadge || `${activeRegionalMeta?.emoji} ${activeRegionalMeta?.label}`}
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span className="reply-lang-badge">
+                          {outputLang === 'hi_latn' ? '🇮🇳 Hinglish' : outputLang === 'hi' ? '🕉️ हिंदी' : '🇬🇧 English'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="reply-content-text">
+                      "{reply.text}"
+                    </div>
+
+                    {/* 💡 Hindi Meaning Subtext for Confidence */}
+                    {reply.meaning && (
+                      <div style={{
+                        marginTop: '8px',
+                        padding: '8px 11px',
+                        borderRadius: '7px',
+                        background: 'rgba(245, 158, 11, 0.08)',
+                        border: '1px solid rgba(245, 158, 11, 0.25)',
+                        fontSize: '0.8rem',
+                        color: '#E2E8F0',
+                        lineHeight: 1.45,
+                        display: 'flex',
+                        alignItems: 'baseline',
+                        gap: '6px'
+                      }}>
+                        <span style={{ color: '#F59E0B', fontWeight: 700, shrink: 0 }}>💡 Meaning:</span>
+                        <span style={{ color: '#E2E8F0', fontStyle: 'italic' }}>{reply.meaning}</span>
+                      </div>
+                    )}
+
+                    {/* ⚡ 1-Tap Reply Tweaks */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px', marginBottom: '4px' }}>
+                      {[
+                        { id: 'shorter', label: '⚡ Chhota Karo', icon: <Zap size={12} /> },
+                        { id: 'spicier', label: replyVibe === 'flirty' ? '🌶️ Aur Flirty' : '🌶️ Aur Savage', icon: <Flame size={12} /> },
+                        { id: 'polite', label: '🙏 Thoda Soft', icon: <HeartHandshake size={12} /> }
+                      ].map(tw => (
+                        <button
+                          key={tw.id}
+                          type="button"
+                          disabled={Boolean(tweakingState[index])}
+                          onClick={() => handleTweakReply(index, tw.id)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            padding: '4px 10px',
+                            borderRadius: '9999px',
+                            border: '1px solid rgba(148, 163, 184, 0.22)',
+                            background: 'rgba(15, 23, 42, 0.65)',
+                            color: '#CBD5E1',
+                            fontSize: '0.73rem',
+                            fontWeight: 600,
+                            cursor: tweakingState[index] ? 'wait' : 'pointer',
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          {tw.icon}
+                          <span>{tweakingState[index] === tw.id ? 'Updating...' : tw.label}</span>
+                        </button>
+                      ))}
+                      {reply.originalBackup && (
+                        <button
+                          type="button"
+                          onClick={() => handleUndoTweak(index)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            padding: '4px 10px',
+                            borderRadius: '9999px',
+                            border: '1px solid rgba(99, 102, 241, 0.35)',
+                            background: 'rgba(99, 102, 241, 0.14)',
+                            color: '#A5B4FC',
+                            fontSize: '0.73rem',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <RotateCcw size={11} />
+                          <span>Undo</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Primary Action Row: Copy, WhatsApp, Insta DM */}
+                    <div className="reply-card-bottom-actions" style={{ marginTop: '10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: 1 }}>
+                        <button
+                          type="button"
+                          className={`simple-copy-btn ${copiedIndex === index ? 'copied' : ''}`}
+                          onClick={() => copyReplyText(reply.text, index)}
+                        >
+                          {copiedIndex === index ? (
+                            <>
+                              <Check size={16} />
+                              <span>✓ Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={16} />
+                              <span>Copy Reply</span>
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleShareReplyToWhatsApp(reply.text)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '8px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid rgba(37, 211, 102, 0.35)',
+                            background: 'rgba(37, 211, 102, 0.14)',
+                            color: '#4ADE80',
+                            fontSize: '0.82rem',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                          title="Send on WhatsApp as normal text"
+                        >
+                          <MessageCircle size={14} />
+                          <span>WhatsApp</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleShareReplyToInstagram(reply.text)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '8px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid rgba(236, 72, 153, 0.38)',
+                            background: 'linear-gradient(135deg, rgba(236, 72, 153, 0.16) 0%, rgba(168, 85, 247, 0.16) 100%)',
+                            color: '#F472B6',
+                            fontSize: '0.82rem',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                          title="Copy text & open Instagram DMs"
+                        >
+                          <Send size={14} />
+                          <span>Insta DM</span>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="reply-sent-continue-btn"
+                        onClick={() => handleSelectReplyAsSent(reply.text)}
+                        title="Keep chatting from this reply"
+                      >
+                        <span>Continue Chat ➔</span>
+                      </button>
+                    </div>
+
+                    {/* Quiet Secondary Tools Row */}
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      flexWrap: 'wrap',
+                      marginTop: '10px',
+                      paddingTop: '8px',
+                      borderTop: '1px solid rgba(255, 255, 255, 0.06)'
+                    }}>
+                      <button
+                        type="button"
+                        onClick={() => setStoryCardData({
+                          incomingMessage: isContinuingChat ? nextIncomingMessage : receivedMessage,
+                          replyText: reply.text,
+                          replyTag: reply.tag || 'Smart Reply',
+                          tone: replyVibe
+                        })}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#FBBF24',
+                          fontSize: '0.76rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          padding: '2px 4px'
+                        }}
+                      >
+                        <ImageIcon size={13} />
+                        <span>Story Card</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSaveReply(reply)}
+                        disabled={savedRepliesList.some(r => r.text === reply.text)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          background: 'transparent',
+                          border: 'none',
+                          color: savedRepliesList.some(r => r.text === reply.text) ? '#FBBF24' : '#94A3B8',
+                          fontSize: '0.76rem',
+                          fontWeight: 600,
+                          cursor: savedRepliesList.some(r => r.text === reply.text) ? 'default' : 'pointer',
+                          padding: '2px 4px'
+                        }}
+                      >
+                        <Star
+                          size={13}
+                          fill={savedRepliesList.some(r => r.text === reply.text) ? '#FBBF24' : 'none'}
+                          color={savedRepliesList.some(r => r.text === reply.text) ? '#FBBF24' : 'currentColor'}
+                        />
+                        <span>
+                          {savingText === reply.text
+                            ? 'Saving...'
+                            : savedRepliesList.some(r => r.text === reply.text)
+                              ? 'Saved'
+                              : 'Save'}
+                        </span>
+                      </button>
+
+                      {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+                        <button
+                          type="button"
+                          onClick={() => handleNativeShareReply(reply.text, index)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#38BDF8',
+                            fontSize: '0.76rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            padding: '2px 4px'
+                          }}
+                        >
+                          <Share2 size={13} />
+                          <span>Share</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+      )}
+
+      {/* =========================================================
+          SAVED REPLIES MODAL
+          ========================================================= */}
+      {isSavedModalOpen && (
+        <div className="modal-backdrop" onClick={() => setIsSavedModalOpen(false)}>
+          <div
+            className="auth-modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '620px',
+              maxHeight: '85vh',
+              display: 'flex',
+              flexDirection: 'column',
+              padding: '24px'
+            }}
+          >
+            {/* Header */}
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '16px' }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Star size={18} fill="#FBBF24" color="#FBBF24" />
+                  <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#F8FAFC', fontWeight: 700 }}>
+                    Saved Replies Collection
+                  </h3>
+                  <span style={{
+                    fontSize: '0.72rem',
+                    background: 'rgba(245, 158, 11, 0.2)',
+                    color: '#FBBF24',
+                    padding: '2px 8px',
+                    borderRadius: '12px',
+                    fontWeight: 700
+                  }}>
+                    {savedRepliesList.length} Saved
+                  </span>
+                </div>
+                <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: '#94A3B8' }}>
+                  Saved reply collection • Ready to reuse across any conversation
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setIsSavedModalOpen(false)}
+                style={{ position: 'static' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* List or Empty State */}
+            <div style={{
+              overflowY: 'auto',
+              flex: 1,
+              paddingRight: '4px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px'
+            }}>
+              {savedRepliesList.length === 0 ? (
+                <div style={{
+                  textAlign: 'center',
+                  padding: '48px 20px',
+                  background: 'rgba(255, 255, 255, 0.02)',
+                  borderRadius: '12px',
+                  border: '1px dashed rgba(255, 255, 255, 0.1)'
+                }}>
+                  <div style={{
+                    width: '48px',
+                    height: '48px',
+                    borderRadius: '50%',
+                    background: 'rgba(245, 158, 11, 0.1)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    margin: '0 auto 12px'
+                  }}>
+                    <Star size={24} color="#FBBF24" />
+                  </div>
+                  <h4 style={{ color: '#F1F5F9', margin: '0 0 6px', fontSize: '0.95rem' }}>
+                    No Saved Replies Yet
+                  </h4>
+                  <p style={{ color: '#94A3B8', fontSize: '0.82rem', margin: 0, maxWidth: '340px', marginInline: 'auto' }}>
+                    When you generate replies, click the <strong>⭐ Save</strong> button below any card to save your favorite replies here for quick reuse!
+                  </p>
+                </div>
+              ) : (
+                savedRepliesList.map((item, idx) => (
+                  <div
+                    key={item._id || idx}
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.035)',
+                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      borderRadius: '12px',
+                      padding: '14px 16px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                      transition: 'border-color 0.15s ease'
+                    }}
+                  >
+                    {/* Top Meta Row */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        {item.personName && (
+                          <span style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            padding: '2px 7px',
+                            borderRadius: '4px',
+                            background: 'rgba(99, 102, 241, 0.2)',
+                            color: '#A5B4FC'
+                          }}>
+                            👤 {item.personName}
+                          </span>
+                        )}
+                        <span style={{
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          padding: '2px 7px',
+                          borderRadius: '4px',
+                          background: 'rgba(236, 72, 153, 0.15)',
+                          color: '#F472B6'
+                        }}>
+                          {item.tag || 'Smart Reply'}
+                        </span>
+                        {item.tone && (
+                          <span style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 500,
+                            padding: '2px 7px',
+                            borderRadius: '4px',
+                            background: 'rgba(255, 255, 255, 0.06)',
+                            color: '#CBD5E1'
+                          }}>
+                            {getToneEmoji(item.tone)} {item.tone}
+                          </span>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '0.7rem', color: '#64748B' }}>
+                          {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Saved'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSavedReply(item._id, item.text)}
+                          title="Delete from saved collection"
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#94A3B8',
+                            cursor: 'pointer',
+                            padding: '3px',
+                            borderRadius: '4px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            transition: 'color 0.15s ease'
+                          }}
+                          onMouseEnter={(e) => e.currentTarget.style.color = '#F87171'}
+                          onMouseLeave={(e) => e.currentTarget.style.color = '#94A3B8'}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Context (if any) */}
+                    {item.incomingMessage && (
+                      <div style={{
+                        fontSize: '0.76rem',
+                        color: '#94A3B8',
+                        fontStyle: 'italic',
+                        background: 'rgba(0,0,0,0.25)',
+                        padding: '4px 8px',
+                        borderRadius: '6px'
+                      }}>
+                        💬 Unka message: "{item.incomingMessage}"
+                      </div>
+                    )}
+
+                    {/* Reply Text */}
+                    <div style={{
+                      fontSize: '0.92rem',
+                      color: '#F1F5F9',
+                      lineHeight: '1.45',
+                      fontWeight: 500
+                    }}>
+                      "{item.text}"
+                    </div>
+
+                    {/* Bottom Actions */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleCopySavedItem(item.text, item._id || idx)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          padding: '6px 12px',
+                          borderRadius: '6px',
+                          border: '1px solid rgba(255, 255, 255, 0.12)',
+                          background: savedCopiedId === (item._id || idx) ? '#10B981' : 'rgba(255, 255, 255, 0.06)',
+                          color: '#FFFFFF',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease'
+                        }}
+                      >
+                        {savedCopiedId === (item._id || idx) ? (
+                          <>
+                            <Check size={13} />
+                            <span>Copied!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={13} />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSelectReplyAsSent(item.text);
+                          setIsSavedModalOpen(false);
+                          if (onCopied) onCopied('Reply selected for chat! 🚀');
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          padding: '6px 12px',
+                          borderRadius: '6px',
+                          border: 'none',
+                          background: 'linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)',
+                          color: '#FFFFFF',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease'
+                        }}
+                        title="Use this reply in active chat thread"
+                      >
+                        <span>Use in Chat ➔</span>
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Shareable Story Card Modal */}
+      <StoryCardModal
+        cardData={storyCardData}
+        onClose={() => setStoryCardData(null)}
+        triggerToast={onCopied}
+      />
+    </div>
+  );
+}
