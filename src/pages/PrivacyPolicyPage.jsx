@@ -24,15 +24,17 @@ export default function PrivacyPolicyPage() {
 
         <h2>2. How Your Messages & Screenshots Are Processed</h2>
         <ul>
-          <li><strong>Real-Time AI Generation:</strong> Messages, intent hints, or chat screenshots you submit are transmitted securely over HTTPS to our backend and AI provider (Google Gemini API) solely to generate your requested replies, translations, or explanations.</li>
-          <li><strong>No Selling of Content:</strong> We never sell, rent, or monetize your personal message content or screenshots.</li>
-          <li><strong>No Social Media Access:</strong> Replyza never asks for your WhatsApp, Instagram, or email passwords, nor does it automatically read your chats. You control what you paste or share.</li>
+          <li><strong>Automatic PII Masking:</strong> Before pasted text leaves your browser for AI generation, Replyza automatically masks detected phone numbers, email addresses, UPI IDs, and OTP codes (<code>[PHONE]</code>, <code>[EMAIL]</code>, <code>[UPI_ID]</code>, <code>[OTP]</code>).</li>
+          <li><strong>Screenshots Never Stored:</strong> Uploaded chat screenshots are analyzed in real time over HTTPS and are <strong>never</strong> saved to our database.</li>
+          <li><strong>Real-Time AI Generation:</strong> Submitted messages or masked prompts are processed via Google Gemini API solely to draft your requested replies, explanations, or psychology insights.</li>
+          <li><strong>No Selling or Social Access:</strong> We never sell your content, and Replyza never asks for your WhatsApp, Instagram, or email passwords.</li>
         </ul>
 
-        <h2>3. Optional Accounts, Credits & Saved Replies</h2>
+        <h2>3. Workspace History, Private Mode & Saved Replies</h2>
         <ul>
-          <li><strong>Guest Access & Accounts:</strong> You can try Replyza without creating an account. If you register an optional free account, we store your name, email address, and a securely hashed (`bcrypt`) password to manage daily usage credits and preferences.</li>
-          <li><strong>Saved Replies:</strong> Replies are only saved to our database when you explicitly click the <strong>Save</strong> button. You can delete any saved reply or delete your account anytime from Account Settings.</li>
+          <li><strong>Private Mode (Zero DB Save):</strong> Enable the <strong>Private Mode</strong> toggle anytime to generate replies, openers, or Mind Reader scans without saving any chat history to our database.</li>
+          <li><strong>Normal Sync &amp; 1-Click Clear:</strong> When Private Mode is off, active chat tabs and conversation threads sync securely to your workspace so you don’t lose progress across refreshes or devices. Click <strong>Clear History</strong> anytime to permanently wipe your workspace from our database.</li>
+          <li><strong>Optional Accounts &amp; Saved Replies:</strong> Free accounts store your name, email, and securely hashed (<code>bcrypt</code>) password. You can delete individual starred replies or permanently delete your entire account from Account Settings.</li>
           <li><strong>Feedback Form:</strong> Messages submitted on our Contact page are stored securely so we can review bug reports and feature requests.</li>
         </ul>
 

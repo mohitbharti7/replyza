@@ -56,7 +56,7 @@ const OPENER_CATEGORIES = [
   }
 ];
 
-export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard }) {
+export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard, privateMode = false }) {
   const { user, openLimitModal, refreshCreditsFromBackend } = useAuth?.() || {};
 
   const [categoryId, setCategoryId] = useState('insta_story');
@@ -115,14 +115,16 @@ export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard }) {
       const nextOpeners = res || [];
       setOpeners(nextOpeners);
       refreshCreditsFromBackend?.();
-      saveWorkspaceOpenerApi({
-        categoryId,
-        tone,
-        language,
-        regionalVibe,
-        contextInput: cleanContext,
-        openers: nextOpeners
-      });
+      if (!privateMode) {
+        saveWorkspaceOpenerApi({
+          categoryId,
+          tone,
+          language,
+          regionalVibe,
+          contextInput: cleanContext,
+          openers: nextOpeners
+        });
+      }
     } catch (err) {
       if (err?.limitReached) {
         openLimitModal?.();
@@ -153,14 +155,16 @@ export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard }) {
       if (tweaked?.text) {
         const updated = openers.map((item, idx) => (idx === index ? { ...item, ...tweaked } : item));
         setOpeners(updated);
-        saveWorkspaceOpenerApi({
-          categoryId,
-          tone,
-          language,
-          regionalVibe,
-          contextInput,
-          openers: updated
-        });
+        if (!privateMode) {
+          saveWorkspaceOpenerApi({
+            categoryId,
+            tone,
+            language,
+            regionalVibe,
+            contextInput,
+            openers: updated
+          });
+        }
         if (triggerToast) triggerToast(`Updated: ${tweaked.tag}! ✨`);
       }
     } catch (err) {

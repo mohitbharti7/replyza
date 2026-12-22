@@ -14,7 +14,8 @@ import {
   MessageCircle,
   Send,
   Image as ImageIcon,
-  RefreshCw
+  RefreshCw,
+  ShieldCheck
 } from 'lucide-react';
 import { SUPPORTED_REPLY_LANGUAGES } from '../services/messageService';
 import { analyzePsychologyApi, fetchWorkspaceApi, saveWorkspacePsychologyApi } from '../services/apiService';
@@ -84,7 +85,7 @@ function ScoreBar({ label, value, color }) {
   );
 }
 
-export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard }) {
+export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, privateMode = false }) {
   const { user, openLimitModal, refreshCreditsFromBackend } = useAuth?.() || {};
 
   const [relationship, setRelationship] = useState('crush');
@@ -172,12 +173,14 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard }) {
       });
       setReport(data);
       refreshCreditsFromBackend?.();
-      saveWorkspacePsychologyApi({
-        relationship: activeRel,
-        messagesText: activeText.trim() || data?.detectedMessage || '',
-        language,
-        report: data
-      });
+      if (!privateMode) {
+        saveWorkspacePsychologyApi({
+          relationship: activeRel,
+          messagesText: activeText.trim() || data?.detectedMessage || '',
+          language,
+          report: data
+        });
+      }
     } catch (err) {
       if (err?.limitReached) {
         openLimitModal?.();
@@ -454,6 +457,22 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard }) {
             />
           </div>
         )}
+
+        <div style={{
+          marginBottom: '12px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          fontSize: '0.74rem',
+          color: '#6EE7B7'
+        }}>
+          <ShieldCheck size={13} color="#10B981" />
+          <span>
+            {privateMode
+              ? '🕵️ Private Mode ON: Scan will not be saved • Phone/Email auto-masked.'
+              : '🔒 Screenshots never saved to DB • Phone numbers, emails & OTPs are auto-hidden before AI.'}
+          </span>
+        </div>
 
         {/* Language + Analyze CTA */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>

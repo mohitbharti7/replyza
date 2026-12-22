@@ -22,6 +22,19 @@ export function getClientId() {
   return clientId;
 }
 
+/**
+ * Privacy Guard: Masks phone numbers, email addresses, UPI IDs, and OTPs
+ * before pasted text leaves the browser for AI generation.
+ */
+export function maskSensitivePii(text) {
+  if (typeof text !== 'string' || !text) return text;
+  return text
+    .replace(/\b[a-zA-Z0-9._%+-]+@(okicici|okhdfcbank|okaxis|oksbi|ybl|ibl|axl|paytm|upi|icici|hdfcbank|sbi)\b/gi, '[UPI_ID]')
+    .replace(/\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/g, '[EMAIL]')
+    .replace(/(?:\+91[\s-]?)?[6-9]\d{9}\b|\+\d{1,3}[\s-]?\d{3,5}[\s-]?\d{3,5}[\s-]?\d{2,5}/g, '[PHONE]')
+    .replace(/\b(otp|passcode|verification code|pin)\s*(?:is|:|-)?\s*\d{4,8}\b/gi, '$1 [OTP]');
+}
+
 // Get saved JWT token
 export function getAuthToken() {
   return localStorage.getItem('replyza_token') || null;
@@ -227,13 +240,19 @@ export async function fetchSmartReplies({
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 35000); // 35s timeout for Render wakeup + AI
 
+    const maskedIncoming = maskSensitivePii(incomingMessage.trim());
+    const maskedIntent = userIntent ? maskSensitivePii(userIntent.trim()) : '';
+    const maskedHistory = Array.isArray(conversationHistory)
+      ? conversationHistory.map(m => ({ ...m, text: maskSensitivePii(m?.text || '') }))
+      : [];
+
     const response = await fetch(`${API_BASE}/replies/generate`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify({
-        incomingMessage: incomingMessage.trim(),
-        userIntent: userIntent ? userIntent.trim() : '',
-        conversationHistory,
+        incomingMessage: maskedIncoming,
+        userIntent: maskedIntent,
+        conversationHistory: maskedHistory,
         tone,
         regionalVibe,
         language,
@@ -303,7 +322,7 @@ export async function fetchRepliesFromScreenshot({
     body: JSON.stringify({
       imageBase64,
       mimeType,
-      userIntent,
+      userIntent: userIntent ? maskSensitivePii(userIntent) : '',
       tone,
       regionalVibe,
       language,
@@ -335,7 +354,7 @@ export async function explainIncomingMessageApi({ incomingMessage, tone = 'profe
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify({
-        incomingMessage: incomingMessage.trim(),
+        incomingMessage: maskSensitivePii(incomingMessage.trim()),
         tone
       }),
       signal: controller.signal
@@ -383,9 +402,9 @@ export async function tweakReplyApi({
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify({
-        originalReply: originalReply.trim(),
+        originalReply: maskSensitivePii(originalReply.trim()),
         tweakType,
-        incomingMessage,
+        incomingMessage: maskSensitivePii(incomingMessage),
         tone,
         regionalVibe,
         language,
@@ -536,7 +555,7 @@ export async function analyzePsychologyApi({
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify({
-        messagesText,
+        messagesText: maskSensitivePii(messagesText),
         imageBase64,
         mimeType,
         relationship,
@@ -621,6 +640,18 @@ export async function saveWorkspaceOpenerApi(payload) {
       method: 'PUT',
       headers: getHeaders(),
       body: JSON.stringify(payload)
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function clearWorkspaceApi() {
+  try {
+    const res = await fetch(`${API_BASE}/workspace`, {
+      method: 'DELETE',
+      headers: getHeaders()
     });
     return res.ok;
   } catch {

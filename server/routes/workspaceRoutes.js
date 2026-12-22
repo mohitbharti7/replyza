@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getWorkspaceState, saveWorkspacePartial } from '../services/storageService.js';
+import { getWorkspaceState, saveWorkspacePartial, clearWorkspaceState } from '../services/storageService.js';
 import { optionalAuth } from '../middleware/authMiddleware.js';
 
 const router = Router();
@@ -169,6 +169,23 @@ router.put('/opener', optionalAuth, async (req, res) => {
   } catch (error) {
     console.error('Error saving opener state:', error);
     return res.status(500).json({ success: false, error: 'Failed to save opener state.' });
+  }
+});
+
+/**
+ * DELETE /api/workspace
+ * Permanently clears all saved chat tabs, conversation history, Mind Reader, and Opener state for this user/guest.
+ */
+router.delete('/', optionalAuth, async (req, res) => {
+  try {
+    await clearWorkspaceState({
+      userId: req.user?.id,
+      clientId: req.user ? null : req.clientId
+    });
+    return res.json({ success: true, message: 'Workspace history cleared from database.' });
+  } catch (error) {
+    console.error('Error clearing workspace state:', error);
+    return res.status(500).json({ success: false, error: 'Failed to clear workspace history.' });
   }
 });
 

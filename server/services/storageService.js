@@ -643,3 +643,22 @@ export async function saveWorkspacePartial({ userId = null, clientId = null, pat
   return created;
 }
 
+export async function clearWorkspaceState({ userId = null, clientId = null }) {
+  if (getIsMongoConnected()) {
+    const query = userId ? { userId } : clientId ? { clientId } : null;
+    if (!query) return false;
+    await WorkspaceState.deleteMany(query);
+    return true;
+  }
+
+  const db = readLocalDB();
+  if (!db.workspaces) return true;
+  db.workspaces = db.workspaces.filter(w => {
+    if (userId) return w.userId !== userId;
+    if (clientId) return !(!w.userId && w.clientId === clientId);
+    return true;
+  });
+  writeLocalDB(db);
+  return true;
+}
+

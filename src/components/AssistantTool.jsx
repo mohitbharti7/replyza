@@ -31,7 +31,9 @@ import {
   Send,
   Share2,
   HeartHandshake,
-  Brain
+  Brain,
+  ShieldCheck,
+  EyeOff
 } from 'lucide-react';
 import MemeSoundboard from './MemeSoundboard';
 import IcebreakerGenerator from './IcebreakerGenerator';
@@ -55,7 +57,8 @@ import {
   explainIncomingMessageApi,
   tweakReplyApi,
   fetchWorkspaceApi,
-  saveWorkspaceChatsApi
+  saveWorkspaceChatsApi,
+  clearWorkspaceApi
 } from '../services/apiService';
 import { useAuth } from '../context/AuthContext';
 
@@ -267,6 +270,9 @@ export default function AssistantTool({ onCopied }) {
   // Clean Beginner-Friendly Collapsible Controls
   const [showChatsBar, setShowChatsBar] = useState(false);
   const [showAdvancedStyle, setShowAdvancedStyle] = useState(false);
+  const [privateMode, setPrivateMode] = useState(false);
+  const privateModeRef = useRef(false);
+  const [clearingHistory, setClearingHistory] = useState(false);
 
   // Top Feature Mode Switcher: 'chat' | 'psychology' | 'opener' | 'kalesh' | 'soundboard'
   const [featureMode, setFeatureMode] = useState(() => {
@@ -463,8 +469,35 @@ export default function AssistantTool({ onCopied }) {
 
     updateChatsState(updatedChats, nextActiveId);
 
-    if (workspaceReadyRef.current) {
+    if (workspaceReadyRef.current && !privateModeRef.current) {
       saveWorkspaceChatsApi({ activeChatId: nextActiveId, chats: updatedChats });
+    }
+  };
+
+  const handleTogglePrivateMode = () => {
+    const next = !privateMode;
+    privateModeRef.current = next;
+    setPrivateMode(next);
+    if (onCopied) {
+      onCopied(
+        next
+          ? '🕵️ Private Mode ON — Chats & Mind Reader will NOT be saved to database!'
+          : '☁️ Auto-Sync ON — Your chats will sync securely to your account.'
+      );
+    }
+  };
+
+  const handleClearAllHistory = async () => {
+    setClearingHistory(true);
+    try {
+      await clearWorkspaceApi();
+      const freshDefaults = DEFAULT_CHATS.map(c => ({ ...c }));
+      updateChatsState(freshDefaults, freshDefaults[0].id);
+      applyChatFields(freshDefaults[0]);
+      setDecodedExplanation(null);
+      if (onCopied) onCopied('🗑️ All chat history cleared from database!');
+    } finally {
+      setClearingHistory(false);
     }
   };
 
@@ -523,7 +556,7 @@ export default function AssistantTool({ onCopied }) {
     const baseChats = Array.isArray(chatsRef.current) && chatsRef.current.length > 0 ? chatsRef.current : chats;
     const updatedChats = baseChats.map(c => c.id === activeChatId ? { ...c, ...currentSnapshot } : c);
     updateChatsState(updatedChats, targetChatId);
-    if (workspaceReadyRef.current) {
+    if (workspaceReadyRef.current && !privateModeRef.current) {
       saveWorkspaceChatsApi({ activeChatId: targetChatId, chats: updatedChats });
     }
 
@@ -599,7 +632,7 @@ export default function AssistantTool({ onCopied }) {
     ];
 
     updateChatsState(updatedChats, newId);
-    if (workspaceReadyRef.current) {
+    if (workspaceReadyRef.current && !privateModeRef.current) {
       saveWorkspaceChatsApi({ activeChatId: newId, chats: updatedChats });
     }
 
@@ -633,7 +666,7 @@ export default function AssistantTool({ onCopied }) {
     const filtered = baseChats.filter(c => c.id !== chatIdToDelete);
     const nextActiveId = activeChatId === chatIdToDelete ? filtered[0].id : activeChatId;
     updateChatsState(filtered, nextActiveId);
-    if (workspaceReadyRef.current) {
+    if (workspaceReadyRef.current && !privateModeRef.current) {
       saveWorkspaceChatsApi({ activeChatId: nextActiveId, chats: filtered });
     }
 
@@ -655,7 +688,7 @@ export default function AssistantTool({ onCopied }) {
       const baseChats = Array.isArray(chatsRef.current) && chatsRef.current.length > 0 ? chatsRef.current : chats;
       const updated = baseChats.map(c => c.id === chatId ? { ...c, name: newName } : c);
       updateChatsState(updated, activeChatId);
-      if (workspaceReadyRef.current) {
+      if (workspaceReadyRef.current && !privateModeRef.current) {
         saveWorkspaceChatsApi({ activeChatId, chats: updated });
       }
     }
@@ -694,12 +727,14 @@ export default function AssistantTool({ onCopied }) {
                (Array.isArray(c.conversationHistory) && c.conversationHistory.length > 0) ||
                (Array.isArray(c.smartReplies) && c.smartReplies.length > 0)
         );
-        if (hasUnsavedActivity) {
+        if (hasUnsavedActivity && !privateModeRef.current) {
           saveWorkspaceChatsApi({ activeChatId: activeChatIdRef.current || activeChatId, chats: currentChats });
-        } else {
+        } else if (!hasUnsavedActivity) {
           updateChatsState(DEFAULT_CHATS, DEFAULT_CHATS[0].id);
           applyChatFields(DEFAULT_CHATS[0]);
-          saveWorkspaceChatsApi({ activeChatId: DEFAULT_CHATS[0].id, chats: DEFAULT_CHATS });
+          if (!privateModeRef.current) {
+            saveWorkspaceChatsApi({ activeChatId: DEFAULT_CHATS[0].id, chats: DEFAULT_CHATS });
+          }
         }
       }
       workspaceReadyRef.current = true;
@@ -1444,6 +1479,7 @@ export default function AssistantTool({ onCopied }) {
           <IcebreakerGenerator
             triggerToast={onCopied}
             onOpenStoryCard={setStoryCardData}
+            privateMode={privateMode}
           />
         </div>
       ) : featureMode === 'psychology' ? (
@@ -1451,6 +1487,7 @@ export default function AssistantTool({ onCopied }) {
           <PsychologyAnalyzer
             triggerToast={onCopied}
             onOpenStoryCard={setStoryCardData}
+            privateMode={privateMode}
           />
         </div>
       ) : (
@@ -1582,8 +1619,73 @@ export default function AssistantTool({ onCopied }) {
                 <Sliders size={13} color="#34D399" />
                 <span>Style ({activeRegionalMeta?.emoji})</span>
               </button>
+
+              <button
+                type="button"
+                onClick={handleTogglePrivateMode}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 10px',
+                  borderRadius: '9px',
+                  border: privateMode ? '1px solid rgba(16, 185, 129, 0.7)' : '1px solid rgba(255, 255, 255, 0.12)',
+                  background: privateMode ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255, 255, 255, 0.04)',
+                  color: privateMode ? '#6EE7B7' : '#CBD5E1',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+                title="Private Mode: Chat history won't be saved to the database"
+              >
+                <EyeOff size={13} color={privateMode ? '#34D399' : '#94A3B8'} />
+                <span>{privateMode ? 'Private: ON' : 'Private Mode'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleClearAllHistory}
+                disabled={clearingHistory}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 10px',
+                  borderRadius: '9px',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  background: 'rgba(239, 68, 68, 0.08)',
+                  color: '#FCA5A5',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  cursor: clearingHistory ? 'wait' : 'pointer'
+                }}
+                title="Delete all your saved chat workspace history from database"
+              >
+                <Trash2 size={13} color="#F87171" />
+                <span>{clearingHistory ? 'Clearing...' : 'Clear History'}</span>
+              </button>
             </div>
           </div>
+
+          {privateMode && (
+            <div style={{
+              marginBottom: '12px',
+              padding: '8px 12px',
+              borderRadius: '10px',
+              background: 'rgba(16, 185, 129, 0.12)',
+              border: '1px solid rgba(16, 185, 129, 0.35)',
+              color: '#A7F3D0',
+              fontSize: '0.79rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}>
+              <EyeOff size={14} color="#34D399" />
+              <span>
+                <strong>Private Mode Active:</strong> Chats won’t be saved to the database & phone/email/UPI details are auto-masked before AI processing.
+              </span>
+            </div>
+          )}
 
           {/* Collapsible Style Drawer (City Vibe + Chat Shortcuts) */}
           {showAdvancedStyle && (
@@ -2047,6 +2149,18 @@ export default function AssistantTool({ onCopied }) {
                         <UploadCloud size={16} />
                         <span>Choose Screenshot</span>
                       </button>
+                      <div style={{
+                        marginTop: '12px',
+                        fontSize: '0.74rem',
+                        color: '#6EE7B7',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px'
+                      }}>
+                        <ShieldCheck size={13} color="#10B981" />
+                        <span>Screenshots are analyzed live & never saved to our database • No WhatsApp/Insta login</span>
+                      </div>
                     </div>
                   ) : (
                     <>
@@ -2528,6 +2642,23 @@ export default function AssistantTool({ onCopied }) {
                         : (replyVibe === 'kalesh' ? '🔥 Savage Comebacks Banao' : '✨ 3 Smart Replies Banao')}
                     </span>
                   </button>
+
+                  <div style={{
+                    marginTop: '10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    fontSize: '0.74rem',
+                    color: '#94A3B8',
+                    flexWrap: 'wrap',
+                    textAlign: 'center'
+                  }}>
+                    <ShieldCheck size={13} color="#10B981" />
+                    <span>
+                      Phone numbers, emails & OTPs are auto-hidden before AI • No WhatsApp/Insta password needed
+                    </span>
+                  </div>
                 </>
               )}
             </div>
