@@ -26,7 +26,6 @@ import {
   HelpCircle,
   Lightbulb,
   CheckCircle2,
-  Volume2,
   MessageCircle,
   Send,
   Share2,
@@ -1901,26 +1900,6 @@ export default function AssistantTool({ onCopied }) {
                     </span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setFeatureMode('soundboard')}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    background: 'rgba(255, 255, 255, 0.1)',
-                    border: '1px solid rgba(255, 255, 255, 0.25)',
-                    borderRadius: '8px',
-                    padding: '4px 10px',
-                    color: '#FEF08A',
-                    fontSize: '0.74rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
-                >
-                  <Volume2 size={13} color="#F59E0B" />
-                  <span>Browse Meme Soundboard 📢</span>
-                </button>
               </div>
               <div style={{ fontSize: '0.78rem', color: '#CBD5E1', marginBottom: '10px' }}>
                 Group chats me dosto ki bolti band karni ho ya kisi rude message ka brutal reply dena ho — select a scenario below:
