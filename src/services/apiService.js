@@ -132,18 +132,37 @@ export async function claimBonusCreditsApi() {
   }
 }
 
+async function safeParseJson(res) {
+  try {
+    const text = await res.text();
+    if (!text) return {};
+    return JSON.parse(text);
+  } catch {
+    return {};
+  }
+}
+
+async function fetchWithWakeRetry(url, options) {
+  let res = await fetch(url, options);
+  if ([502, 503, 504].includes(res.status)) {
+    await new Promise(r => setTimeout(r, 2500));
+    res = await fetch(url, options);
+  }
+  return res;
+}
+
 /**
  * Register User
  */
 export async function registerUserApi(name, email, password) {
-  const res = await fetch(`${API_BASE}/auth/register`, {
+  const res = await fetchWithWakeRetry(`${API_BASE}/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-client-id': getClientId() },
     body: JSON.stringify({ name, email, password })
   });
-  const data = await res.json();
+  const data = await safeParseJson(res);
   if (!res.ok || !data.success) {
-    throw new Error(data.error || 'Registration failed');
+    throw new Error(data.error || (res.status >= 500 ? 'Server is waking up — please click once more in a few seconds.' : 'Registration failed'));
   }
   if (data.data?.token) {
     localStorage.setItem('replyza_token', data.data.token);
@@ -155,14 +174,14 @@ export async function registerUserApi(name, email, password) {
  * Login User
  */
 export async function loginUserApi(email, password) {
-  const res = await fetch(`${API_BASE}/auth/login`, {
+  const res = await fetchWithWakeRetry(`${API_BASE}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-client-id': getClientId() },
     body: JSON.stringify({ email, password })
   });
-  const data = await res.json();
+  const data = await safeParseJson(res);
   if (!res.ok || !data.success) {
-    throw new Error(data.error || 'Login failed');
+    throw new Error(data.error || (res.status >= 500 ? 'Server is waking up — please click Log In once more in a few seconds.' : 'Login failed'));
   }
   if (data.data?.token) {
     localStorage.setItem('replyza_token', data.data.token);
@@ -179,7 +198,7 @@ export async function updateProfileApi(name) {
     headers: getHeaders(),
     body: JSON.stringify({ name })
   });
-  const data = await res.json();
+  const data = await safeParseJson(res);
   if (!res.ok || !data.success) {
     throw new Error(data.error || 'Failed to update profile');
   }
@@ -195,7 +214,7 @@ export async function changePasswordApi(currentPassword, newPassword) {
     headers: getHeaders(),
     body: JSON.stringify({ currentPassword, newPassword })
   });
-  const data = await res.json();
+  const data = await safeParseJson(res);
   if (!res.ok || !data.success) {
     throw new Error(data.error || 'Failed to change password');
   }
