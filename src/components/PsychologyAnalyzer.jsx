@@ -760,7 +760,7 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, onCo
             {/* 4 Psychology Meters */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 145px), 1fr))',
               gap: '10px'
             }}>
               <ScoreBar label="💖 Interest / Effort" value={report.scores?.interest} color="#EC4899" />
@@ -772,7 +772,7 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, onCo
             {/* Green Flags vs Red Flags */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
               gap: '12px'
             }}>
               <div style={{

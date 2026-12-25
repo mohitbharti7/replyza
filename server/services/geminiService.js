@@ -4,6 +4,15 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 let genAI = null;
 let dailyCallCounter = { date: '', count: 0 };
 
+function withTimeout(promise, ms = 12000, label = 'Gemini') {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`${label} timeout after ${ms}ms`)), ms)
+    )
+  ]);
+}
+
 function getTodayKey() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -421,7 +430,7 @@ Analyze their psychology and draft the 3 best reply options now.
         }
       });
 
-      const result = await model.generateContent(userPrompt);
+      const result = await withTimeout(model.generateContent(userPrompt), 12000, `Replies:${modelName}`);
       const responseText = result.response.text().trim();
 
       // Clean JSON formatting if enclosed in code blocks
@@ -497,7 +506,7 @@ Return raw JSON only, no markdown formatting.
         generationConfig: { responseMimeType: 'application/json' }
       });
 
-      const result = await model.generateContent(userPrompt);
+      const result = await withTimeout(model.generateContent(userPrompt), 10000, `Explain:${modelName}`);
       const text = result.response.text().trim();
       const cleanJson = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       return JSON.parse(cleanJson);
@@ -621,15 +630,19 @@ Extract the last incoming message from the other person and generate the 3 best 
         }
       });
 
-      const result = await model.generateContent([
-        {
-          inlineData: {
-            data: cleanBase64,
-            mimeType: cleanMime
-          }
-        },
-        userPrompt
-      ]);
+      const result = await withTimeout(
+        model.generateContent([
+          {
+            inlineData: {
+              data: cleanBase64,
+              mimeType: cleanMime
+            }
+          },
+          userPrompt
+        ]),
+        18000,
+        `Vision:${modelName}`
+      );
 
       const responseText = result.response.text().trim();
       const cleanJson = responseText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
@@ -767,7 +780,7 @@ Tone: ${tone}
 Tweak type: ${tweakType}
 `;
 
-  const candidateModels = ['gemini-3-flash-preview', 'gemini-3.8-flash'];
+  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest'];
   for (const modelName of candidateModels) {
     try {
       const model = client.getGenerativeModel({
@@ -776,7 +789,7 @@ Tweak type: ${tweakType}
         generationConfig: { responseMimeType: 'application/json' }
       });
 
-      const result = await model.generateContent(userPrompt);
+      const result = await withTimeout(model.generateContent(userPrompt), 10000, `Tweak:${modelName}`);
       const raw = result.response.text().trim();
       const cleanJson = raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       const parsed = JSON.parse(cleanJson);
@@ -974,7 +987,11 @@ Return the complete JSON Mind Reader report now.
         ? [{ inlineData: { data: cleanBase64, mimeType: cleanMime } }, promptText]
         : promptText;
 
-      const result = await model.generateContent(contentInput);
+      const result = await withTimeout(
+        model.generateContent(contentInput),
+        hasImage ? 18000 : 12000,
+        `Psychology:${modelName}`
+      );
       const raw = result.response.text().trim();
       const cleanJson = raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       const parsed = JSON.parse(cleanJson);

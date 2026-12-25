@@ -337,7 +337,7 @@ export async function fetchRepliesFromScreenshot({
   textStyle = 'natural_slang'
 }) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 25000); // 25s timeout for vision
+  const timeoutId = setTimeout(() => controller.abort(), 38000); // 38s timeout for Render wakeup + vision
 
   const response = await fetch(`${API_BASE}/replies/generate-from-screenshot`, {
     method: 'POST',
@@ -574,7 +574,7 @@ export async function analyzePsychologyApi({
   userFeeling = 'confused'
 }) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 25000);
+  const timeoutId = setTimeout(() => controller.abort(), 38000);
 
   try {
     const response = await fetch(`${API_BASE}/replies/psychology`, {
@@ -595,7 +595,7 @@ export async function analyzePsychologyApi({
 
     clearTimeout(timeoutId);
 
-    const result = await response.json().catch(() => ({}));
+    const result = await safeParseJson(response);
     if (response.status === 403 || result.limitReached) {
       const limitErr = new Error(result.error || 'Daily limit reached!');
       limitErr.limitReached = true;

@@ -3074,6 +3074,53 @@ button {
   }
 }
 
+@media (max-width: 640px) {
+  .site-header {
+    padding: 12px 14px;
+  }
+  .main-content {
+    padding: 0 12px 44px;
+  }
+  .hero-section {
+    padding: 26px 8px 20px;
+  }
+  .hero-title {
+    font-size: 1.85rem;
+    letter-spacing: -0.4px;
+  }
+  .hero-subtitle {
+    font-size: 0.96rem;
+    line-height: 1.5;
+  }
+  .feature-mode-switcher-bar {
+    gap: 6px !important;
+    padding: 6px !important;
+  }
+  .feature-mode-switcher-bar button {
+    padding: 8px 11px !important;
+    font-size: 0.8rem !important;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .utility-strip-bar {
+    padding: 9px 10px !important;
+    gap: 8px !important;
+  }
+  .utility-strip-bar button {
+    font-size: 0.75rem !important;
+    padding: 5px 9px !important;
+  }
+  .opener-controls-row select {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0 !important;
+  }
+  .opener-controls-row .simple-generate-btn {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+    width: 100%;
+  }
+}
+
 /* ========================================================
    ASSISTANT WORKSPACE 2-COLUMN LAYOUT & RIGHT SIDEBAR
    ======================================================== */

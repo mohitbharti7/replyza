@@ -1425,7 +1425,7 @@ export default function AssistantTool({ onCopied }) {
         <div style={{ maxWidth: '880px', margin: '0 auto' }}>
         <div className="assistant-main-col">
           {/* Clean Top Utility Strip: Text vs Screenshot + Collapsible Chats, Saved, More Style */}
-          <div style={{
+          <div className="utility-strip-bar" style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -1626,7 +1626,7 @@ export default function AssistantTool({ onCopied }) {
               border: '1px solid rgba(16, 185, 129, 0.3)',
               borderRadius: '14px',
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
               gap: '12px'
             }}>
               <div>

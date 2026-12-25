@@ -352,7 +352,7 @@ export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard, onC
       </div>
 
       {/* Compact Tuning Row */}
-      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '12px', alignItems: 'center' }}>
+      <div className="opener-controls-row" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '12px', alignItems: 'center' }}>
         <select
           className="sidebar-select-dropdown"
           style={{ width: 'auto', minWidth: '140px' }}
