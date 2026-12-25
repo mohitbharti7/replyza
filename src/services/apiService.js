@@ -547,7 +547,8 @@ export async function analyzePsychologyApi({
   relationship = 'crush',
   language = 'hi_latn',
   replyTone = 'auto',
-  userIntent = ''
+  userIntent = '',
+  userFeeling = 'confused'
 }) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 25000);
@@ -563,7 +564,8 @@ export async function analyzePsychologyApi({
         relationship,
         language,
         replyTone,
-        userIntent: userIntent ? maskSensitivePii(userIntent) : ''
+        userIntent: userIntent ? maskSensitivePii(userIntent) : '',
+        userFeeling
       }),
       signal: controller.signal
     });

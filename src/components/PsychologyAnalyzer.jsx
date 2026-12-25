@@ -31,6 +31,15 @@ const PSYCH_REPLY_TONES = [
   { id: 'friendly', label: '🤝 Friendly' }
 ];
 
+const USER_FEELINGS = [
+  { id: 'confused', label: '😵 Confused / Mixed Signals' },
+  { id: 'hurt', label: '😔 Hurt / Ignored lag raha' },
+  { id: 'nervous', label: '😬 Nervous / Overthinking' },
+  { id: 'excited', label: '💖 Interested & Excited' },
+  { id: 'boundary', label: '🛡️ Respectful Boundary chahiye' },
+  { id: 'chill', label: '😎 Chill / Just Curious' }
+];
+
 const RELATIONSHIPS = [
   { id: 'crush', label: '💖 Crush / Dating' },
   { id: 'friend', label: '🤝 Friend' },
@@ -94,10 +103,11 @@ function ScoreBar({ label, value, color }) {
   );
 }
 
-export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, privateMode = false }) {
+export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, onContinueInChat, privateMode = false }) {
   const { user, openLimitModal, refreshCreditsFromBackend } = useAuth?.() || {};
 
   const [relationship, setRelationship] = useState('crush');
+  const [userFeeling, setUserFeeling] = useState('confused');
   const [inputMode, setInputMode] = useState('text'); // 'text' | 'screenshot'
   const [messagesText, setMessagesText] = useState('');
   const [screenshotImage, setScreenshotImage] = useState(null);
@@ -118,6 +128,7 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
       if (!mounted || !ws?.lastPsychologyState) return;
       const saved = ws.lastPsychologyState;
       if (saved.relationship) setRelationship(saved.relationship);
+      if (saved.userFeeling) setUserFeeling(saved.userFeeling);
       if (typeof saved.messagesText === 'string') setMessagesText(saved.messagesText);
       if (saved.language) setLanguage(saved.language);
       if (saved.replyTone) setReplyTone(saved.replyTone);
@@ -185,7 +196,8 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
         relationship: activeRel,
         language,
         replyTone,
-        userIntent: userIntent.trim()
+        userIntent: userIntent.trim(),
+        userFeeling
       });
       setReport(data);
       refreshCreditsFromBackend?.();
@@ -196,6 +208,7 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
           language,
           replyTone,
           userIntent: userIntent.trim(),
+          userFeeling,
           report: data
         });
       }
@@ -223,8 +236,8 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
       toneToUse === 'roast'
         ? 'kalesh'
         : toneToUse === 'auto'
-        ? (relationship === 'work' ? 'professional' : relationship === 'crush' ? 'flirty' : 'friendly')
-        : toneToUse;
+          ? (relationship === 'work' ? 'professional' : relationship === 'crush' ? 'flirty' : 'friendly')
+          : toneToUse;
 
     setIsRedrafting(true);
     try {
@@ -253,6 +266,7 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
             language,
             replyTone: toneToUse,
             userIntent: pointToUse,
+            userFeeling,
             report: updatedReport
           });
         }
@@ -416,9 +430,36 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
               </button>
             ))}
           </div>
+            {/* User Feeling Selector */}
+            <div style={{ marginTop: '12px' }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#E2E8F0', marginBottom: '6px' }}>
+                2. Aapko abhi kaisa feel ho raha hai? <span style={{ color: '#94A3B8', fontWeight: 400 }}>(Your Feeling)</span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {USER_FEELINGS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setUserFeeling(f.id)}
+                    style={{
+                      padding: '5px 11px',
+                      borderRadius: '9999px',
+                      border: userFeeling === f.id ? '1px solid #FBBF24' : '1px solid rgba(148, 163, 184, 0.2)',
+                      background: userFeeling === f.id ? 'rgba(245, 158, 11, 0.2)' : 'rgba(15, 23, 42, 0.6)',
+                      color: userFeeling === f.id ? '#FEF3C7' : '#CBD5E1',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
         </div>
 
-        {/* Step 2: Text or Screenshot Input */}
+        {/* Step 3: Text or Screenshot Input */}
         {inputMode === 'screenshot' ? (
           <div style={{ marginBottom: '14px' }}>
             <input
@@ -681,6 +722,20 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
                 <strong style={{ color: '#FDE68A' }}>🔍 Dimag me kya chal raha hai: </strong>
                 {report.hiddenIntent}
               </div>
+
+              {report.feelingAdvice && (
+                <div style={{
+                  marginTop: '10px',
+                  paddingTop: '10px',
+                  borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+                  fontSize: '0.88rem',
+                  color: '#FEF3C7',
+                  lineHeight: 1.5
+                }}>
+                  <strong>💛 Aapki Feeling Ke Hisaab Se: </strong>
+                  {report.feelingAdvice}
+                </div>
+              )}
             </div>
 
             {/* 4 Psychology Meters */}
@@ -931,6 +986,21 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, priv
                           >
                             <ImageIcon size={14} />
                             <span>Story Card</span>
+                          </button>
+                        )}
+
+                        {onContinueInChat && (
+                          <button
+                            type="button"
+                            className="reply-sent-continue-btn"
+                            onClick={() => onContinueInChat({
+                              sentText: r.text,
+                              incomingText: report.detectedMessage || messagesText,
+                              tone: replyTone === 'roast' ? 'kalesh' : replyTone !== 'auto' ? replyTone : (relationship === 'work' ? 'professional' : 'flirty')
+                            })}
+                            title="Reply bhej diya? Ab chat yahan maintain karein"
+                          >
+                            <span>Maintain Chat ➔</span>
                           </button>
                         )}
                       </div>

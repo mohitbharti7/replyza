@@ -35,7 +35,6 @@ import {
   ShieldCheck,
   EyeOff
 } from 'lucide-react';
-import MemeSoundboard from './MemeSoundboard';
 import IcebreakerGenerator from './IcebreakerGenerator';
 import PsychologyAnalyzer from './PsychologyAnalyzer';
 import VoiceMicButton from './VoiceMicButton';
@@ -274,25 +273,21 @@ export default function AssistantTool({ onCopied }) {
   const privateModeRef = useRef(false);
   const [clearingHistory, setClearingHistory] = useState(false);
 
-  // Top Feature Mode Switcher: 'chat' | 'psychology' | 'opener' | 'kalesh' | 'soundboard'
+  // Top Feature Mode Switcher: 3 focused conversation stages ('chat' | 'opener' | 'psychology')
   const [featureMode, setFeatureMode] = useState(() => {
     try {
-      if (typeof window !== 'undefined' && window.location.hash === '#kalesh') return 'kalesh';
-      if (typeof window !== 'undefined' && window.location.hash === '#soundboard') return 'soundboard';
       if (typeof window !== 'undefined' && window.location.hash === '#opener') return 'opener';
       if (typeof window !== 'undefined' && window.location.hash === '#psychology') return 'psychology';
     } catch (e) { /* ignore */ }
     return 'chat';
   });
 
-  // Listen to hash changes in URL (#kalesh, #soundboard, #opener, #psychology, #chat)
+  // Listen to hash changes in URL (#kalesh, #opener, #psychology, #chat)
   useEffect(() => {
     const handleHash = () => {
       if (window.location.hash === '#kalesh') {
-        setFeatureMode('kalesh');
+        setFeatureMode('chat');
         setReplyVibe('kalesh');
-      } else if (window.location.hash === '#soundboard') {
-        setFeatureMode('soundboard');
       } else if (window.location.hash === '#opener') {
         setFeatureMode('opener');
       } else if (window.location.hash === '#psychology') {
@@ -365,45 +360,48 @@ export default function AssistantTool({ onCopied }) {
     })();
   }, []);
 
-  // When a meme from Soundboard is clicked to generate a savage comeback in Kalesh mode
-  const handleLoadMemeIntoKalesh = async (memeQuote) => {
-    setFeatureMode('kalesh');
-    setReplyVibe('kalesh');
-    setReceivedMessage(memeQuote);
-    const savageIntent = 'Is dialogue pe savage desi roast aur mic-drop comeback do';
-    setUserIntent(savageIntent);
+  // Carry any First DM opener or Mind Reader reply seamlessly into ongoing Chat Flow so user can maintain the conversation
+  const handleContinueInChatFromTool = ({ sentText, incomingText = '', tone = null }) => {
+    if (!sentText) return;
+    const additions = [];
+    if (incomingText && incomingText.trim()) {
+      additions.push({ sender: 'them', text: incomingText.trim() });
+    }
+    additions.push({ sender: 'you', text: sentText.trim() });
+
+    const baseHistory = Array.isArray(conversationHistory) ? conversationHistory : [];
+    const newHistory = [...baseHistory, ...additions];
+    const nextTone = tone || replyVibe;
+
+    if (tone) setReplyVibe(tone);
+    setSelectedSentReply(sentText.trim());
+    setConversationHistory(newHistory);
+    setIsContinuingChat(true);
+    setSmartReplies([]);
+    setHasGenerated(false);
+    setNextIncomingMessage('');
+    setNextUserIntent('');
+    if (decodedExplanation) setDecodedExplanation(null);
+    setFeatureMode('chat');
+
+    syncCurrentChatState({
+      tone: nextTone,
+      conversationHistory: newHistory,
+      selectedSentReply: sentText.trim(),
+      isContinuingChat: true,
+      smartReplies: [],
+      hasGenerated: false,
+      nextIncomingMessage: '',
+      nextUserIntent: ''
+    });
 
     if (onCopied) {
-      onCopied(`Loaded "${memeQuote}" into Kalesh Roast Mode! 🔥`);
+      onCopied('Chat thread started! Ab jab unka reply aaye toh yahan paste karke chat maintain karein 💬');
     }
 
     const toolEl = document.getElementById('assistant-tool');
     if (toolEl) {
       toolEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    setIsGenerating(true);
-    try {
-      const replies = await fetchSmartReplies({
-        incomingMessage: memeQuote,
-        userIntent: savageIntent,
-        conversationHistory: [],
-        tone: 'kalesh',
-        platform: 'whatsapp',
-        language: outputLang,
-        regionalVibe,
-        textStyle
-      });
-      setSmartReplies(replies);
-      setHasGenerated(true);
-      refreshCreditsFromBackend?.();
-    } catch (err) {
-      console.error('Kalesh auto-generate error:', err);
-      if (err?.limitReached) {
-        openLimitModal?.();
-      }
-    } finally {
-      setIsGenerating(false);
     }
   };
 
@@ -1297,7 +1295,7 @@ export default function AssistantTool({ onCopied }) {
   return (
     <div className="simple-tool-container" id="assistant-tool">
       {/* =========================================================
-          TOP FEATURE MODE SWITCHER: Smart Chat vs Kalesh vs Meme Soundboard
+          TOP FEATURE MODE SWITCHER: 3 Clean Conversation Stages
           ========================================================= */}
       <div className="feature-mode-switcher-bar" style={{
         display: 'flex',
@@ -1314,10 +1312,7 @@ export default function AssistantTool({ onCopied }) {
       }}>
         <button
           type="button"
-          onClick={() => {
-            setFeatureMode('chat');
-            if (replyVibe === 'kalesh') setReplyVibe('friendly');
-          }}
+          onClick={() => setFeatureMode('chat')}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -1335,40 +1330,7 @@ export default function AssistantTool({ onCopied }) {
           }}
         >
           <MessageSquare size={16} />
-          <span>💬 Smart Reply</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setFeatureMode('psychology')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '10px 18px',
-            borderRadius: '12px',
-            border: 'none',
-            background: featureMode === 'psychology'
-              ? 'linear-gradient(135deg, #06B6D4 0%, #6366F1 100%)'
-              : 'transparent',
-            color: featureMode === 'psychology' ? '#FFFFFF' : '#94A3B8',
-            fontWeight: 700,
-            fontSize: '0.88rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            boxShadow: featureMode === 'psychology' ? '0 4px 14px rgba(6, 182, 212, 0.4)' : 'none'
-          }}
-        >
-          <Brain size={16} />
-          <span>🧠 Mind Reader</span>
-          <span style={{
-            fontSize: '0.68rem',
-            padding: '2px 7px',
-            background: 'rgba(255, 255, 255, 0.22)',
-            borderRadius: '20px',
-            textTransform: 'uppercase',
-            fontWeight: 800
-          }}>New ✨</span>
+          <span>💬 Reply & Maintain Chat</span>
         </button>
 
         <button
@@ -1393,35 +1355,7 @@ export default function AssistantTool({ onCopied }) {
           }}
         >
           <Camera size={16} />
-          <span>📸 Pehla DM / Story</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setFeatureMode('kalesh');
-            handleSelectVibe('kalesh');
-          }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '10px 18px',
-            borderRadius: '12px',
-            border: 'none',
-            background: featureMode === 'kalesh'
-              ? 'linear-gradient(135deg, #EF4444 0%, #F59E0B 100%)'
-              : 'transparent',
-            color: featureMode === 'kalesh' ? '#FFFFFF' : '#94A3B8',
-            fontWeight: 700,
-            fontSize: '0.88rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            boxShadow: featureMode === 'kalesh' ? '0 4px 14px rgba(239, 68, 68, 0.4)' : 'none'
-          }}
-        >
-          <Flame size={16} />
-          <span>💥 Kalesh & Roast Mode</span>
+          <span>👋 Start First DM</span>
           <span style={{
             fontSize: '0.68rem',
             padding: '2px 7px',
@@ -1429,12 +1363,12 @@ export default function AssistantTool({ onCopied }) {
             borderRadius: '20px',
             textTransform: 'uppercase',
             fontWeight: 800
-          }}>Hot 🔥</span>
+          }}>Number / ID</span>
         </button>
 
         <button
           type="button"
-          onClick={() => setFeatureMode('soundboard')}
+          onClick={() => setFeatureMode('psychology')}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -1442,43 +1376,29 @@ export default function AssistantTool({ onCopied }) {
             padding: '10px 18px',
             borderRadius: '12px',
             border: 'none',
-            background: featureMode === 'soundboard'
-              ? 'linear-gradient(135deg, #10B981 0%, #06B6D4 100%)'
+            background: featureMode === 'psychology'
+              ? 'linear-gradient(135deg, #06B6D4 0%, #6366F1 100%)'
               : 'transparent',
-            color: featureMode === 'soundboard' ? '#FFFFFF' : '#94A3B8',
+            color: featureMode === 'psychology' ? '#FFFFFF' : '#94A3B8',
             fontWeight: 700,
             fontSize: '0.88rem',
             cursor: 'pointer',
             transition: 'all 0.2s ease',
-            boxShadow: featureMode === 'soundboard' ? '0 4px 14px rgba(16, 185, 129, 0.4)' : 'none'
+            boxShadow: featureMode === 'psychology' ? '0 4px 14px rgba(6, 182, 212, 0.4)' : 'none'
           }}
         >
-          <Volume2 size={16} />
-          <span>🔊 Meme Soundboard</span>
-          <span style={{
-            fontSize: '0.68rem',
-            padding: '2px 7px',
-            background: 'rgba(255, 255, 255, 0.22)',
-            borderRadius: '20px',
-            textTransform: 'uppercase',
-            fontWeight: 800
-          }}>New 📢</span>
+          <Brain size={16} />
+          <span>🧠 Mind Reader & Feelings</span>
         </button>
       </div>
 
-      {/* If Meme Soundboard or Opener Tab is selected */}
-      {featureMode === 'soundboard' ? (
-        <div style={{ marginTop: '10px' }}>
-          <MemeSoundboard
-            onSelectForKalesh={handleLoadMemeIntoKalesh}
-            triggerToast={onCopied}
-          />
-        </div>
-      ) : featureMode === 'opener' ? (
-        <div style={{ marginTop: '10px' }}>
+      {/* Focused Stage View */}
+      {featureMode === 'opener' ? (
+        <div style={{ marginTop: '10px', maxWidth: '880px', marginInline: 'auto' }}>
           <IcebreakerGenerator
             triggerToast={onCopied}
             onOpenStoryCard={setStoryCardData}
+            onContinueInChat={handleContinueInChatFromTool}
             privateMode={privateMode}
           />
         </div>
@@ -1487,6 +1407,7 @@ export default function AssistantTool({ onCopied }) {
           <PsychologyAnalyzer
             triggerToast={onCopied}
             onOpenStoryCard={setStoryCardData}
+            onContinueInChat={handleContinueInChatFromTool}
             privateMode={privateMode}
           />
         </div>

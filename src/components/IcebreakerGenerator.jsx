@@ -22,6 +22,17 @@ import VoiceMicButton from './VoiceMicButton';
 
 const OPENER_CATEGORIES = [
   {
+    id: 'new_contact',
+    label: '📱 Got WhatsApp / Insta ID',
+    defaultTone: 'friendly',
+    presets: [
+      { label: '🎉 Shaadi / Party / Event me mile', prompt: 'Kisi shaadi, party ya event me thodi baat hui thi aur ab WhatsApp number / Insta ID mili hai, smoothly pehli baat shuru karni hai' },
+      { label: '🤝 Mutual Friend se Number Mila', prompt: 'Mutual friend ke through WhatsApp number ya Insta ID mili hai, bina creepy ya awkward lage decent aur natural pehla message likho' },
+      { label: '🎓 College / Office / Class Crush', prompt: 'Same college, coaching ya office me hain par kabhi DM nahi kiya, casual, respectful aur interesting pehla message chahiye' },
+      { label: '👋 Purane Dost se Reconnect', prompt: 'Bahut time baad purane friend ya classmate ko bina awkward lage dubara baat shuru karne ke liye warm message chahiye' }
+    ]
+  },
+  {
     id: 'insta_story',
     label: '📸 Insta Story Reply',
     defaultTone: 'flirty',
@@ -56,11 +67,11 @@ const OPENER_CATEGORIES = [
   }
 ];
 
-export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard, privateMode = false }) {
+export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard, onContinueInChat, privateMode = false }) {
   const { user, openLimitModal, refreshCreditsFromBackend } = useAuth?.() || {};
 
-  const [categoryId, setCategoryId] = useState('insta_story');
-  const [tone, setTone] = useState('flirty');
+  const [categoryId, setCategoryId] = useState('new_contact');
+  const [tone, setTone] = useState('friendly');
   const [language, setLanguage] = useState('hi_latn');
   const [regionalVibe, setRegionalVibe] = useState('delhi');
   const [contextInput, setContextInput] = useState(OPENER_CATEGORIES[0].presets[0].prompt);
@@ -199,7 +210,7 @@ export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard, pri
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '1.3rem' }}>📸</span>
             <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#FFFFFF' }}>
-              Pehla DM & Insta Story Opener
+              👋 Start First DM (WhatsApp / Insta Opener)
             </h3>
             <span style={{
               fontSize: '0.68rem',
@@ -208,10 +219,10 @@ export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard, pri
               background: 'linear-gradient(135deg, #EC4899 0%, #8B5CF6 100%)',
               color: '#FFFFFF',
               fontWeight: 800
-            }}>ICEBREAKER</span>
+            }}>FIRST MESSAGE</span>
           </div>
           <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#94A3B8' }}>
-            Boring "Hey" band karo — Instagram Story, Hinge/Bumble match ya Client Cold DM ke liye smooth first message banayein.
+            Kisi ka WhatsApp number mila ho, Insta ID mili ho, ya Story pe reply dena ho — bina awkward lage smoothly baat shuru karein aur aage maintain karein.
           </p>
         </div>
       </div>
@@ -515,6 +526,17 @@ export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard, pri
                   >
                     <Share2 size={14} />
                     <span>Share</span>
+                  </button>
+                )}
+
+                {onContinueInChat && (
+                  <button
+                    type="button"
+                    className="reply-sent-continue-btn"
+                    onClick={() => onContinueInChat({ sentText: item.text, incomingText: '', tone })}
+                    title="Send kiya? Ab is chat ko Maintain karne ke liye aage badhein"
+                  >
+                    <span>Maintain Chat ➔</span>
                   </button>
                 )}
               </div>

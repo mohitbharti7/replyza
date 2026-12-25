@@ -709,7 +709,8 @@ export async function analyzeChatPsychologyWithGemini({
   relationship = 'crush',
   language = 'hi_latn',
   replyTone = 'auto',
-  userIntent = ''
+  userIntent = '',
+  userFeeling = 'confused'
 }) {
   const client = getGeminiClient();
 
@@ -721,7 +722,17 @@ export async function analyzeChatPsychologyWithGemini({
     family: 'Relative / Family member'
   };
 
+  const feelingDescriptions = {
+    confused: 'Confused / unsure about mixed signals and hidden meaning',
+    hurt: 'Hurt / feeling ignored or under-valued by their reply',
+    nervous: 'Nervous / overthinking whether replying might seem awkward or clingy',
+    excited: 'Interested & excited — wants to keep the positive spark alive naturally',
+    boundary: 'Wants a calm, respectful boundary or polite distance without drama',
+    chill: 'Relaxed & curious — just wants a smart read on the vibe'
+  };
+
   const relLabel = relationshipDescriptions[relationship] || relationshipDescriptions.crush;
+  const feelingLabel = feelingDescriptions[userFeeling] || feelingDescriptions.confused;
 
   const toneInstructions = {
     auto: 'Craft the 3 recommendedReplies around your smartest psychological bestMove strategy.',
@@ -735,10 +746,10 @@ export async function analyzeChatPsychologyWithGemini({
 
   const explanationLangRule =
     language === 'en'
-      ? 'Write hiddenIntent, greenFlags, redFlags, bestMove, whatToSayIdeas, and recommendedReplies in clear, natural English.'
+      ? 'Write hiddenIntent, feelingAdvice, greenFlags, redFlags, bestMove, whatToSayIdeas, and recommendedReplies in clear, natural English.'
       : language === 'hi'
-      ? 'Write hiddenIntent, greenFlags, redFlags, bestMove, and whatToSayIdeas in simple Hindi (Devanagari), and recommendedReplies in natural Hindi.'
-      : 'Write hiddenIntent, greenFlags, redFlags, bestMove, and whatToSayIdeas in crystal-clear conversational Hinglish (Roman Hindi + English mix) that any Indian user easily understands, and recommendedReplies in natural Hinglish.';
+      ? 'Write hiddenIntent, feelingAdvice, greenFlags, redFlags, bestMove, and whatToSayIdeas in simple Hindi (Devanagari), and recommendedReplies in natural Hindi.'
+      : 'Write hiddenIntent, feelingAdvice, greenFlags, redFlags, bestMove, and whatToSayIdeas in crystal-clear conversational Hinglish (Roman Hindi + English mix) that any Indian user easily understands, and recommendedReplies in natural Hinglish.';
 
   const clampScore = (val, fallback = 50) => {
     const n = Number(val);
@@ -753,6 +764,10 @@ export async function analyzeChatPsychologyWithGemini({
       language === 'en'
         ? 'They are keeping their message brief and leaving room before committing, so avoid over-explaining or chasing right now.'
         : 'Samne wala abhi direct commitment nahi de raha aur thoda safe distance rakh raha hai — zyada overthink karne ki zaroorat nahi h.',
+    feelingAdvice:
+      language === 'en'
+        ? 'It is completely normal to feel unsure here. Take a breath, do not rush an emotional reply, and keep your dignity intact.'
+        : 'Aapka aisa feel karna bilkul natural hai. Jaldbazi me emotional ya lamba message mat bhejo — calm rehkar apni value maintain rakho.',
     scores: {
       interest: relationship === 'work' ? 60 : 48,
       warmth: 50,
@@ -802,25 +817,29 @@ export async function analyzeChatPsychologyWithGemini({
   }
 
   const systemInstruction = `
-You are Replyza's Chat Psychology & Communication Pattern Analyst.
-Your job is to decode the OTHER PERSON'S likely mindset, emotional state, hidden intent, effort level, and subtle communication signals from their chat messages (or screenshot).
+You are Replyza's Empathetic Chat Psychology & Conversation Coach.
+Your job is to understand BOTH sides of the conversation:
+(A) What the OTHER PERSON is really thinking/feeling (hidden subtext that doesn't immediately hit the mind).
+(B) How the USER is currently feeling ("${feelingLabel}") and how to protect their confidence and emotional peace while maintaining the chat well.
 
 IMPORTANT GUIDELINES:
 1. Relationship context: ${relLabel}. Interpret wording strictly through this relationship lens.
-2. Be insightful, realistic, practical, and empathetic — point out concrete clues in their phrasing, punctuation, length, delays/excuses, or tone (do NOT sound like fortune-telling or fake astrology).
-3. ${explanationLangRule}
-4. Reply Style Requirement: ${replyToneRule}
-${userIntent ? `5. User Intent Requirement: The user specifically wants to convey/say: "${userIntent.trim()}". ALL 3 recommendedReplies must incorporate this intent naturally while matching the requested reply style.` : ''}
-6. Return STRICT VALID JSON object ONLY (no markdown fences) with these exact fields:
+2. User's current feeling: ${feelingLabel}. Directly address this feeling in "feelingAdvice" with warmth, clarity, and practical perspective.
+3. Be insightful, realistic, practical, and empathetic — point out subtle clues in their phrasing, punctuation, length, delays/excuses, or tone (do NOT sound like fortune-telling or fake astrology).
+4. ${explanationLangRule}
+5. Reply Style Requirement: ${replyToneRule}
+${userIntent ? `6. User Intent Requirement: The user specifically wants to convey/say: "${userIntent.trim()}". ALL 3 recommendedReplies must incorporate this intent naturally while matching the requested reply style.` : ''}
+7. Return STRICT VALID JSON object ONLY (no markdown fences) with these exact fields:
    - "detectedMessage": short summary or exact latest incoming message from them (string)
    - "mindsetTag": short 2-4 word label with 1 emoji (e.g., "Testing Your Patience 🧐", "Warm & Genuinely Interested 💖", "Low-Effort Breadcrumbing 💀", "Guarded / Defensive 🛡️", "Urgent & Task-Focused 💼")
-   - "hiddenIntent": 2-3 clear sentences explaining what is likely going on in their mind and why they phrased it this way.
+   - "hiddenIntent": 2-3 clear sentences explaining what is likely going on in their mind and the subtle meaning behind their words.
+   - "feelingAdvice": 1-2 empathetic, grounding sentences tailored directly to the user's current feeling (${feelingLabel}) so they feel emotionally clear and confident before replying.
    - "scores": { "interest": 0-100, "warmth": 0-100, "ego": 0-100, "honesty": 0-100 }
    - "greenFlags": array of 2-3 concise positive signals spotted (strings)
    - "redFlags": array of 2-3 concise watch-out / negative signals spotted (strings)
    - "bestMove": 1-2 actionable sentences on the smartest psychological move (timing, energy matching, what to avoid).
-   - "whatToSayIdeas": array of 3 short, specific talking-point ideas telling the user WHAT they should talk about or say next (e.g., "Unki busy line pe lightly tease karo", "Weekend ka exact plan puch lo", "Calmly timeline confirm kar do"). Each item 5-12 words max.
-   - "recommendedReplies": array of 3 objects, each with { "text": "...", "tag": "...", "meaning": "Matlab: ..." }, strictly matching the Reply Style (${replyTone})!
+   - "whatToSayIdeas": array of 3 short, specific talking-point ideas telling the user WHAT they should talk about or say next (5-12 words each).
+   - "recommendedReplies": array of 3 objects, each with { "text": "...", "tag": "...", "meaning": "Matlab: ..." }, strictly matching the Reply Style (${replyTone}) and sensitive to the user's feeling!
 `;
 
   const hasImage = Boolean(imageBase64 && imageBase64.trim());
@@ -836,7 +855,7 @@ ${userIntent ? `5. User Intent Requirement: The user specifically wants to conve
   }
 
   const promptText = `
-Analyze the other person's psychology and hidden mindset in this ${relLabel} chat.
+Analyze BOTH the other person's hidden psychology AND guide the user based on their feeling (${feelingLabel}) in this ${relLabel} chat.
 ${messagesText ? `Messages / Context:\n"${messagesText.trim()}"` : 'Examine the attached chat screenshot carefully (focus on what the OTHER person wrote).'}
 ${userIntent ? `User wants to convey: "${userIntent.trim()}"` : ''}
 Requested reply style: ${replyTone}.
@@ -866,6 +885,7 @@ Return the complete JSON Mind Reader report now.
           detectedMessage: parsed.detectedMessage || messagesText.trim().slice(0, 220),
           mindsetTag: parsed.mindsetTag || 'Mixed Signals 🧐',
           hiddenIntent: parsed.hiddenIntent,
+          feelingAdvice: parsed.feelingAdvice || '',
           scores: {
             interest: clampScore(parsed.scores?.interest, 55),
             warmth: clampScore(parsed.scores?.warmth, 50),

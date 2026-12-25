@@ -16,6 +16,7 @@ const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'im
 const ALLOWED_TWEAK_TYPES = new Set(['shorter', 'spicier', 'polite', 'desi']);
 const ALLOWED_RELATIONSHIPS = new Set(['crush', 'friend', 'work', 'ex', 'family']);
 const ALLOWED_PSYCH_TONES = new Set(['auto', 'funny', 'roast', 'professional', 'flirty', 'friendly']);
+const ALLOWED_USER_FEELINGS = new Set(['confused', 'hurt', 'nervous', 'excited', 'boundary', 'chill']);
 const safeStr = (v, fallback = '', maxLen = 40) =>
   typeof v === 'string' ? v.trim().slice(0, maxLen) : fallback;
 
@@ -329,7 +330,8 @@ router.post('/psychology', aiGenerationLimiter, optionalAuth, dailyIpAiLimiter, 
       relationship = 'crush',
       language = 'hi_latn',
       replyTone = 'auto',
-      userIntent = ''
+      userIntent = '',
+      userFeeling = 'confused'
     } = req.body || {};
 
     const hasText = typeof messagesText === 'string' && messagesText.trim().length > 0;
@@ -379,6 +381,9 @@ router.post('/psychology', aiGenerationLimiter, optionalAuth, dailyIpAiLimiter, 
     const cleanTone = typeof replyTone === 'string' && ALLOWED_PSYCH_TONES.has(replyTone)
       ? replyTone
       : 'auto';
+    const cleanFeeling = typeof userFeeling === 'string' && ALLOWED_USER_FEELINGS.has(userFeeling)
+      ? userFeeling
+      : 'confused';
     const cleanIntent = typeof userIntent === 'string' ? userIntent.trim().slice(0, 1000) : '';
     const cleanLang = safeStr(language, 'hi_latn', 20);
     const cleanMime = typeof mimeType === 'string' && ALLOWED_IMAGE_MIMES.has(mimeType.toLowerCase())
@@ -392,7 +397,8 @@ router.post('/psychology', aiGenerationLimiter, optionalAuth, dailyIpAiLimiter, 
       relationship: cleanRel,
       language: cleanLang,
       replyTone: cleanTone,
-      userIntent: cleanIntent
+      userIntent: cleanIntent,
+      userFeeling: cleanFeeling
     });
 
     return res.json({
