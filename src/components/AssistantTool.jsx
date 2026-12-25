@@ -65,7 +65,7 @@ const DEFAULT_CHATS = [
     id: 'chat_crush',
     name: 'Sarah (Crush)',
     personaTag: 'Crush / Dating',
-    tone: 'flirty',
+    tone: '',
     regionalVibe: 'delhi',
     language: 'en',
     textStyle: 'natural_slang',
@@ -81,13 +81,14 @@ const DEFAULT_CHATS = [
     nextIncomingMessage: '',
     nextUserIntent: '',
     smartReplies: [],
+    psychologyInsight: null,
     hasGenerated: false
   },
   {
     id: 'chat_work',
     name: 'Manager / Client',
     personaTag: 'Office / Work',
-    tone: 'professional',
+    tone: '',
     regionalVibe: 'all_india',
     language: 'en',
     textStyle: 'clean',
@@ -103,13 +104,14 @@ const DEFAULT_CHATS = [
     nextIncomingMessage: '',
     nextUserIntent: '',
     smartReplies: [],
+    psychologyInsight: null,
     hasGenerated: false
   },
   {
     id: 'chat_friend',
     name: 'Alex (Friend)',
     personaTag: 'Friend',
-    tone: 'funny',
+    tone: '',
     regionalVibe: 'mumbai',
     language: 'en',
     textStyle: 'natural_slang',
@@ -125,13 +127,14 @@ const DEFAULT_CHATS = [
     nextIncomingMessage: '',
     nextUserIntent: '',
     smartReplies: [],
+    psychologyInsight: null,
     hasGenerated: false
   },
   {
     id: 'chat_kalesh',
-    name: 'Kalesh / Roasts 💥',
-    personaTag: 'Group Chat Roast',
-    tone: 'kalesh',
+    name: 'Roast / Stand 🔥',
+    personaTag: 'Bold Comeback',
+    tone: '',
     regionalVibe: 'delhi',
     language: 'hi_latn',
     textStyle: 'natural_slang',
@@ -147,17 +150,21 @@ const DEFAULT_CHATS = [
     nextIncomingMessage: '',
     nextUserIntent: '',
     smartReplies: [],
+    psychologyInsight: null,
     hasGenerated: false
   }
 ];
 
 function getToneEmoji(tone) {
   switch (tone) {
-    case 'flirty': return '💖';
+    case 'feeling':
+    case 'flirty': return '❤️';
+    case 'logic': return '🧠';
     case 'professional': return '💼';
     case 'friendly': return '🤝';
-    case 'funny': return '🔥';
-    case 'kalesh': return '💥';
+    case 'funny': return '😂';
+    case 'roast':
+    case 'kalesh': return '🔥';
     default: return '💬';
   }
 }
@@ -193,12 +200,14 @@ export default function AssistantTool({ onCopied }) {
   const [detectedInputLang, setDetectedInputLang] = useState(activeChat.language || 'hi_latn');
   const [regionalVibe, setRegionalVibe] = useState(activeChat.regionalVibe || 'delhi');
   const [textStyle, setTextStyle] = useState(activeChat.textStyle || 'natural_slang');
-  const [replyVibe, setReplyVibe] = useState(activeChat.tone || 'flirty');
+  const [replyVibe, setReplyVibe] = useState(activeChat.tone || '');
+  const [basisError, setBasisError] = useState(false);
 
   // Generation & Results state
   const [hasGenerated, setHasGenerated] = useState(Boolean(activeChat.hasGenerated));
   const [isGenerating, setIsGenerating] = useState(false);
   const [smartReplies, setSmartReplies] = useState(activeChat.smartReplies || []);
+  const [psychologyInsight, setPsychologyInsight] = useState(activeChat.psychologyInsight || null);
   const [copiedIndex, setCopiedIndex] = useState(null);
   const [variationOffset, setVariationOffset] = useState(0);
   const [backendStatus, setBackendStatus] = useState({ checked: false, online: false, geminiConfigured: false });
@@ -338,11 +347,13 @@ export default function AssistantTool({ onCopied }) {
     const newHistory = [...baseHistory, ...additions];
     const nextTone = tone || replyVibe;
 
-    if (tone) setReplyVibe(tone);
+    setReplyVibe('');
+    setBasisError(false);
     setSelectedSentReply(sentText.trim());
     setConversationHistory(newHistory);
     setIsContinuingChat(true);
     setSmartReplies([]);
+    setPsychologyInsight(null);
     setHasGenerated(false);
     setNextIncomingMessage('');
     setNextUserIntent('');
@@ -350,11 +361,12 @@ export default function AssistantTool({ onCopied }) {
     setFeatureMode('chat');
 
     syncCurrentChatState({
-      tone: nextTone,
+      tone: '',
       conversationHistory: newHistory,
       selectedSentReply: sentText.trim(),
       isContinuingChat: true,
       smartReplies: [],
+      psychologyInsight: null,
       hasGenerated: false,
       nextIncomingMessage: '',
       nextUserIntent: ''
@@ -381,14 +393,11 @@ export default function AssistantTool({ onCopied }) {
     setUserSelectedLangManually(Boolean(target.userSelectedLangManually));
     setRegionalVibe(target.regionalVibe || 'delhi');
     setTextStyle(target.textStyle || 'natural_slang');
-    setReplyVibe(target.tone || 'flirty');
-    if (target.tone === 'kalesh') {
-      setFeatureMode('kalesh');
-    } else if (featureMode === 'kalesh') {
-      setFeatureMode('chat');
-    }
+    setReplyVibe(target.tone || '');
+    setBasisError(false);
     setHasGenerated(Boolean(target.hasGenerated));
     setSmartReplies(target.smartReplies || []);
+    setPsychologyInsight(target.psychologyInsight || null);
     setConversationHistory(target.conversationHistory || []);
     setSelectedSentReply(target.selectedSentReply || '');
     setIsContinuingChat(Boolean(target.isContinuingChat));
@@ -417,6 +426,7 @@ export default function AssistantTool({ onCopied }) {
           tone: replyVibe,
           hasGenerated,
           smartReplies,
+          psychologyInsight,
           conversationHistory,
           selectedSentReply,
           isContinuingChat,
@@ -482,6 +492,7 @@ export default function AssistantTool({ onCopied }) {
     replyVibe,
     hasGenerated,
     smartReplies,
+    psychologyInsight,
     conversationHistory,
     selectedSentReply,
     isContinuingChat,
@@ -505,6 +516,7 @@ export default function AssistantTool({ onCopied }) {
       tone: replyVibe,
       hasGenerated,
       smartReplies,
+      psychologyInsight,
       conversationHistory,
       selectedSentReply,
       isContinuingChat,
@@ -565,6 +577,7 @@ export default function AssistantTool({ onCopied }) {
       nextIncomingMessage: '',
       nextUserIntent: '',
       smartReplies: [],
+      psychologyInsight: null,
       hasGenerated: false
     };
 
@@ -607,9 +620,11 @@ export default function AssistantTool({ onCopied }) {
     setOutputLang(lang);
     setRegionalVibe(regVibe);
     setTextStyle('natural_slang');
-    setReplyVibe(tone);
+    setReplyVibe('');
+    setBasisError(false);
     setHasGenerated(false);
     setSmartReplies([]);
+    setPsychologyInsight(null);
     setConversationHistory([]);
     setSelectedSentReply('');
     setIsContinuingChat(false);
@@ -817,6 +832,12 @@ export default function AssistantTool({ onCopied }) {
   // Generate replies directly from screenshot via Gemini Vision AI
   const handleGenerateFromScreenshot = async () => {
     if (!screenshotImage) return;
+    if (!replyVibe) {
+      setBasisError(true);
+      if (onCopied) onCopied('⚠️ Pehle select karein ki answer kis base par dena hai!');
+      return;
+    }
+    setBasisError(false);
 
     setIsGenerating(true);
     try {
@@ -836,14 +857,17 @@ export default function AssistantTool({ onCopied }) {
         summary: result.conversationSummary
       };
       const nextReplies = result.replies || [];
+      const nextInsight = result.psychologyInsight || null;
       setDetectedContext(detectedCtx);
       setReceivedMessage(result.detectedIncomingMessage);
       setSmartReplies(nextReplies);
+      setPsychologyInsight(nextInsight);
       setHasGenerated(true);
       syncCurrentChatState({
         detectedContext: detectedCtx,
         receivedMessage: result.detectedIncomingMessage,
         smartReplies: nextReplies,
+        psychologyInsight: nextInsight,
         hasGenerated: true
       });
     } catch (err) {
@@ -855,11 +879,11 @@ export default function AssistantTool({ onCopied }) {
   };
 
   const vibes = [
-    { id: 'flirty', label: 'Flirty', emoji: '💖' },
-    { id: 'friendly', label: 'Friendly', emoji: '🤝' },
-    { id: 'professional', label: 'Office & Work', emoji: '💼' },
-    { id: 'funny', label: 'Witty / Fun', emoji: '😂' },
-    { id: 'kalesh', label: '💥 Kalesh & Roast Mode', emoji: '🔥' }
+    { id: 'feeling', label: 'Feeling & Emotion', emoji: '❤️' },
+    { id: 'logic', label: 'Logic & Facts', emoji: '🧠' },
+    { id: 'funny', label: 'Funny & Witty', emoji: '😂' },
+    { id: 'professional', label: 'Professional & Polite', emoji: '💼' },
+    { id: 'roast', label: 'Savage Roast / Stand', emoji: '🔥' }
   ];
 
   const activeRegionalMeta = SUPPORTED_REGIONAL_VIBES.find((v) => v.id === regionalVibe) || SUPPORTED_REGIONAL_VIBES[0];
@@ -870,8 +894,9 @@ export default function AssistantTool({ onCopied }) {
     const activeIncoming = isContinuingChat ? nextIncomingMessage.trim() : receivedMessage.trim();
     const activeIntent = isContinuingChat ? nextUserIntent.trim() : userIntent.trim();
     const textToUse = activeIncoming || activeIntent;
+    const activeBasis = overrides.tone || replyVibe;
 
-    if (!textToUse) return;
+    if (!textToUse || !activeBasis) return;
 
     setIsGenerating(true);
     try {
@@ -879,13 +904,16 @@ export default function AssistantTool({ onCopied }) {
         incomingMessage: textToUse,
         userIntent: activeIntent,
         conversationHistory: isContinuingChat ? conversationHistory : [],
-        tone: overrides.tone || replyVibe,
+        tone: activeBasis,
         platform: 'whatsapp',
         language: overrides.language || outputLang,
         regionalVibe: overrides.regionalVibe || regionalVibe,
         textStyle: overrides.textStyle || textStyle
       });
       setSmartReplies(replies);
+      if (replies?.psychologyInsight) {
+        setPsychologyInsight(replies.psychologyInsight);
+      }
       refreshCreditsFromBackend?.();
     } catch (err) {
       console.error(err);
@@ -968,9 +996,10 @@ export default function AssistantTool({ onCopied }) {
     regenerateWithNewOptions({ textStyle: styleId });
   };
 
-  // Change vibe
+  // Change mandatory answer basis
   const handleSelectVibe = (vibeId) => {
     setReplyVibe(vibeId);
+    setBasisError(false);
     regenerateWithNewOptions({ tone: vibeId });
   };
 
@@ -983,6 +1012,13 @@ export default function AssistantTool({ onCopied }) {
       if (onCopied) onCopied('Please enter a received message or what you want to say!');
       return;
     }
+
+    if (!replyVibe) {
+      setBasisError(true);
+      if (onCopied) onCopied('⚠️ Pehle select karein ki answer kis base par dena hai!');
+      return;
+    }
+    setBasisError(false);
 
     const textToUse = cleanReceived || cleanIntent;
     const lang = outputLang || 'en';
@@ -1001,13 +1037,16 @@ export default function AssistantTool({ onCopied }) {
         textStyle
       });
 
+      const nextInsight = replies?.psychologyInsight || null;
       const finalReplies = offset > 0 && replies.length > 0
         ? [...replies.slice(offset % replies.length), ...replies.slice(0, offset % replies.length)]
         : replies;
       setSmartReplies(finalReplies);
+      setPsychologyInsight(nextInsight);
       syncCurrentChatState({
         userIntent: cleanIntent,
         smartReplies: finalReplies,
+        psychologyInsight: nextInsight,
         hasGenerated: true
       });
 
@@ -1046,16 +1085,21 @@ export default function AssistantTool({ onCopied }) {
     setConversationHistory(newHistory);
     setIsContinuingChat(true);
     setSmartReplies([]);
+    setPsychologyInsight(null);
     setHasGenerated(false);
+    setReplyVibe('');
+    setBasisError(false);
     setNextIncomingMessage('');
     setNextUserIntent('');
     if (decodedExplanation) setDecodedExplanation(null);
 
     syncCurrentChatState({
+      tone: '',
       conversationHistory: newHistory,
       selectedSentReply: replyText,
       isContinuingChat: true,
       smartReplies: [],
+      psychologyInsight: null,
       hasGenerated: false,
       nextIncomingMessage: '',
       nextUserIntent: ''
@@ -1071,6 +1115,13 @@ export default function AssistantTool({ onCopied }) {
       if (onCopied) onCopied('Please enter what the other person replied or what you want to convey next!');
       return;
     }
+
+    if (!replyVibe) {
+      setBasisError(true);
+      if (onCopied) onCopied('⚠️ Pehle select karein ki next answer kis base par dena hai!');
+      return;
+    }
+    setBasisError(false);
 
     const textToUse = cleanIncoming || cleanIntent;
     const lang = outputLang || 'en';
@@ -1089,14 +1140,17 @@ export default function AssistantTool({ onCopied }) {
         textStyle
       });
 
+      const nextInsight = replies?.psychologyInsight || null;
       const finalReplies = offset > 0 && replies.length > 0
         ? [...replies.slice(offset % replies.length), ...replies.slice(0, offset % replies.length)]
         : replies;
       setSmartReplies(finalReplies);
+      setPsychologyInsight(nextInsight);
       syncCurrentChatState({
         nextIncomingMessage: cleanIncoming,
         nextUserIntent: cleanIntent,
         smartReplies: finalReplies,
+        psychologyInsight: nextInsight,
         hasGenerated: true
       });
 
@@ -1225,17 +1279,22 @@ export default function AssistantTool({ onCopied }) {
     setSelectedSentReply('');
     setIsContinuingChat(false);
     setSmartReplies([]);
+    setPsychologyInsight(null);
     setHasGenerated(false);
+    setReplyVibe('');
+    setBasisError(false);
     setNextIncomingMessage('');
     setNextUserIntent('');
     setDecodedExplanation(null);
     syncCurrentChatState({
+      tone: '',
       receivedMessage: '',
       userIntent: '',
       conversationHistory: [],
       selectedSentReply: '',
       isContinuingChat: false,
       smartReplies: [],
+      psychologyInsight: null,
       hasGenerated: false,
       nextIncomingMessage: '',
       nextUserIntent: ''
@@ -1864,7 +1923,7 @@ export default function AssistantTool({ onCopied }) {
           {/* =========================================================
               KALESH & SAVAGE ROAST MODE HIGHLIGHT BANNER
               ========================================================= */}
-          {(featureMode === 'kalesh' || replyVibe === 'kalesh') && (
+          {(replyVibe === 'roast' || replyVibe === 'kalesh') && (
             <div style={{
               marginBottom: '16px',
               padding: '14px 16px',
@@ -2127,17 +2186,20 @@ export default function AssistantTool({ onCopied }) {
                         />
                       </div>
 
-                      {/* Quick Language & Mood Pills for Screenshot Mode */}
+                      {/* Quick Language & Mandatory Basis Pills for Screenshot Mode */}
                       <div style={{
                         marginTop: '12px',
                         padding: '10px 12px',
-                        background: 'rgba(15, 23, 42, 0.55)',
-                        border: '1px solid rgba(255, 255, 255, 0.08)',
+                        background: basisError ? 'rgba(239, 68, 68, 0.1)' : 'rgba(15, 23, 42, 0.55)',
+                        border: basisError ? '1px solid rgba(239, 68, 68, 0.7)' : '1px solid rgba(255, 255, 255, 0.08)',
                         borderRadius: '12px',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '8px'
                       }}>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: basisError ? '#FCA5A5' : '#E2E8F0' }}>
+                          Answer kis base par dena hai? <span style={{ color: '#F472B6' }}>* (Select karna zaroori hai)</span>
+                        </div>
                         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                           {SUPPORTED_REPLY_LANGUAGES.map((l) => (
                             <button
@@ -2378,20 +2440,20 @@ export default function AssistantTool({ onCopied }) {
                     />
                   </div>
 
-                  {/* Step 3: Simple Language & Mood Pills right above Generate */}
+                  {/* Step 3: Mandatory Answer Basis & Language right above Generate */}
                   <div style={{
                     marginTop: '14px',
                     padding: '12px 14px',
-                    background: 'rgba(15, 23, 42, 0.55)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    background: basisError ? 'rgba(239, 68, 68, 0.1)' : 'rgba(15, 23, 42, 0.55)',
+                    border: basisError ? '1px solid rgba(239, 68, 68, 0.75)' : '1px solid rgba(255, 255, 255, 0.08)',
                     borderRadius: '12px',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#E2E8F0' }}>
-                        3. Reply kaisa aur kis bhasha me chahiye?
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: basisError ? '#FCA5A5' : '#E2E8F0' }}>
+                        3. Answer kis base par dena hai? <span style={{ color: '#F472B6' }}>* (Select karna zaroori hai)</span>
                       </span>
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                         {SUPPORTED_REPLY_LANGUAGES.map((l) => (
@@ -2426,10 +2488,10 @@ export default function AssistantTool({ onCopied }) {
                             padding: '5px 11px',
                             borderRadius: '9999px',
                             border: replyVibe === v.id
-                              ? (v.id === 'kalesh' ? '1px solid #EF4444' : '1px solid #A855F7')
+                              ? (v.id === 'roast' ? '1px solid #EF4444' : '1px solid #A855F7')
                               : '1px solid rgba(148, 163, 184, 0.2)',
                             background: replyVibe === v.id
-                              ? (v.id === 'kalesh' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(168, 85, 247, 0.25)')
+                              ? (v.id === 'roast' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(168, 85, 247, 0.25)')
                               : 'rgba(15, 23, 42, 0.55)',
                             color: replyVibe === v.id ? '#FFFFFF' : '#CBD5E1',
                             fontSize: '0.76rem',
@@ -2451,15 +2513,15 @@ export default function AssistantTool({ onCopied }) {
                     disabled={isGenerating}
                     style={{
                       marginTop: '14px',
-                      background: replyVibe === 'kalesh' ? 'linear-gradient(135deg, #EF4444 0%, #F59E0B 100%)' : undefined,
-                      boxShadow: replyVibe === 'kalesh' ? '0 4px 15px rgba(239, 68, 68, 0.4)' : undefined
+                      background: replyVibe === 'roast' ? 'linear-gradient(135deg, #EF4444 0%, #F59E0B 100%)' : undefined,
+                      boxShadow: replyVibe === 'roast' ? '0 4px 15px rgba(239, 68, 68, 0.4)' : undefined
                     }}
                   >
-                    {replyVibe === 'kalesh' ? <Flame size={18} /> : <Sparkles size={18} />}
+                    {replyVibe === 'roast' ? <Flame size={18} /> : <Sparkles size={18} />}
                     <span>
                       {isGenerating
-                        ? (replyVibe === 'kalesh' ? 'Savage Roasts Ban Rahe Hain... 🔥' : 'Best Replies Ban Rahe Hain... ✨')
-                        : (replyVibe === 'kalesh' ? '🔥 Savage Comebacks Banao' : '✨ 3 Smart Replies Banao')}
+                        ? (replyVibe === 'roast' ? 'Savage Roasts Ban Rahe Hain... 🔥' : 'Psychology Samajh Ke Replies Ban Rahe Hain... ✨')
+                        : (replyVibe === 'roast' ? '🔥 Savage Comebacks Banao' : '✨ Psychology & 3 Replies Banao')}
                     </span>
                   </button>
 
@@ -2698,6 +2760,66 @@ export default function AssistantTool({ onCopied }) {
                   />
                 </div>
 
+                {/* Mandatory Answer Basis Selector for Next Turn */}
+                <div style={{
+                  marginTop: '12px',
+                  padding: '10px 12px',
+                  background: basisError ? 'rgba(239, 68, 68, 0.1)' : 'rgba(15, 23, 42, 0.55)',
+                  border: basisError ? '1px solid rgba(239, 68, 68, 0.75)' : '1px solid rgba(255, 255, 255, 0.08)',
+                  borderRadius: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: basisError ? '#FCA5A5' : '#E2E8F0' }}>
+                      Next answer kis base par dena hai? <span style={{ color: '#F472B6' }}>* (Select karna zaroori hai)</span>
+                    </span>
+                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                      {SUPPORTED_REPLY_LANGUAGES.map((l) => (
+                        <button
+                          key={l.code}
+                          type="button"
+                          onClick={() => handleSelectLanguage(l.code)}
+                          style={{
+                            padding: '3px 9px',
+                            borderRadius: '9999px',
+                            border: outputLang === l.code ? '1px solid #818CF8' : '1px solid rgba(148, 163, 184, 0.22)',
+                            background: outputLang === l.code ? 'rgba(99, 102, 241, 0.28)' : 'rgba(15, 23, 42, 0.6)',
+                            color: outputLang === l.code ? '#FFFFFF' : '#94A3B8',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {l.flag} {l.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    {vibes.map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => handleSelectVibe(v.id)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: '9999px',
+                          border: replyVibe === v.id ? '1px solid #A855F7' : '1px solid rgba(148, 163, 184, 0.2)',
+                          background: replyVibe === v.id ? 'rgba(168, 85, 247, 0.25)' : 'rgba(15, 23, 42, 0.55)',
+                          color: replyVibe === v.id ? '#FFFFFF' : '#CBD5E1',
+                          fontSize: '0.74rem',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {v.emoji} {v.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {/* Button to Generate Next Reply */}
                 <button
                   type="button"
@@ -2706,15 +2828,15 @@ export default function AssistantTool({ onCopied }) {
                   disabled={isGenerating}
                   style={{
                     marginTop: '12px',
-                    background: replyVibe === 'kalesh' ? 'linear-gradient(135deg, #EF4444 0%, #F59E0B 100%)' : undefined,
-                    boxShadow: replyVibe === 'kalesh' ? '0 4px 15px rgba(239, 68, 68, 0.4)' : undefined
+                    background: replyVibe === 'roast' ? 'linear-gradient(135deg, #EF4444 0%, #F59E0B 100%)' : undefined,
+                    boxShadow: replyVibe === 'roast' ? '0 4px 15px rgba(239, 68, 68, 0.4)' : undefined
                   }}
                 >
-                  {replyVibe === 'kalesh' ? <Flame size={18} /> : <Sparkles size={18} />}
+                  {replyVibe === 'roast' ? <Flame size={18} /> : <Sparkles size={18} />}
                   <span>
                     {isGenerating
-                      ? (replyVibe === 'kalesh' ? 'Generating next savage roast... 🔥' : 'Understanding feeling & generating...')
-                      : (replyVibe === 'kalesh' ? '🔥 Generate Next Savage Comeback' : 'Generate Next Reply')}
+                      ? (replyVibe === 'roast' ? 'Generating next savage roast... 🔥' : 'Reading psychology & generating...')
+                      : (replyVibe === 'roast' ? '🔥 Generate Next Savage Comeback' : '🧠 Psychology & Next Reply Banao')}
                   </span>
                 </button>
               </div>
@@ -2726,6 +2848,46 @@ export default function AssistantTool({ onCopied }) {
               ========================================================= */}
           {hasGenerated && smartReplies && smartReplies.length > 0 && (
             <div className="simple-results-section">
+              {/* 🧠 Live Psychology Coach Insight Box */}
+              {psychologyInsight && (
+                <div style={{
+                  marginBottom: '14px',
+                  padding: '13px 15px',
+                  borderRadius: '14px',
+                  background: 'linear-gradient(135deg, rgba(6, 182, 212, 0.14) 0%, rgba(99, 102, 241, 0.14) 100%)',
+                  border: '1px solid rgba(56, 189, 248, 0.38)'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#7DD3FC', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Brain size={15} color="#38BDF8" />
+                      <span>🧠 Live Psychology Coach (Unka Mindset)</span>
+                    </span>
+                    {psychologyInsight.moodTag && (
+                      <span style={{
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        padding: '2px 9px',
+                        borderRadius: '9999px',
+                        background: 'rgba(15, 23, 42, 0.78)',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        color: '#E0F2FE'
+                      }}>
+                        {psychologyInsight.moodTag}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '0.84rem', color: '#F1F5F9', lineHeight: 1.5, marginBottom: psychologyInsight.suggestedMove ? '6px' : 0 }}>
+                    {psychologyInsight.whatTheyThink}
+                  </div>
+                  {psychologyInsight.suggestedMove && (
+                    <div style={{ fontSize: '0.82rem', color: '#A7F3D0', lineHeight: 1.45 }}>
+                      <strong style={{ color: '#34D399' }}>🎯 AI Suggests: </strong>
+                      {psychologyInsight.suggestedMove}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="simple-results-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Sparkles size={16} color="#10B981" />
@@ -2746,9 +2908,21 @@ export default function AssistantTool({ onCopied }) {
 
               <div className="simple-replies-list">
                 {smartReplies.map((reply, index) => (
-                  <div key={index} className="simple-reply-card">
+                  <div key={index} className="simple-reply-card" style={reply.isBestPick ? { borderColor: 'rgba(16, 185, 129, 0.55)', boxShadow: '0 0 18px rgba(16, 185, 129, 0.14)' } : undefined}>
                     <div className="reply-card-top">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        {reply.isBestPick && (
+                          <span style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 800,
+                            padding: '2px 8px',
+                            borderRadius: '9999px',
+                            background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                            color: '#FFFFFF'
+                          }}>
+                            ⭐ Best Psychological Pick
+                          </span>
+                        )}
                         <span className="reply-tag-badge">
                           {reply.tag || `Option ${index + 1}`}
                         </span>

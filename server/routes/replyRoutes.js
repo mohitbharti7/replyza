@@ -15,7 +15,7 @@ const router = Router();
 const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
 const ALLOWED_TWEAK_TYPES = new Set(['shorter', 'spicier', 'polite', 'desi']);
 const ALLOWED_RELATIONSHIPS = new Set(['crush', 'friend', 'work', 'ex', 'family']);
-const ALLOWED_PSYCH_TONES = new Set(['auto', 'funny', 'roast', 'professional', 'flirty', 'friendly']);
+const ALLOWED_PSYCH_TONES = new Set(['auto', 'feeling', 'logic', 'funny', 'roast', 'professional', 'flirty', 'friendly']);
 const ALLOWED_USER_FEELINGS = new Set(['confused', 'hurt', 'nervous', 'excited', 'boundary', 'chill']);
 const safeStr = (v, fallback = '', maxLen = 40) =>
   typeof v === 'string' ? v.trim().slice(0, maxLen) : fallback;
@@ -91,7 +91,7 @@ router.post('/generate', aiGenerationLimiter, optionalAuth, dailyIpAiLimiter, as
     const cleanLang = safeStr(language, 'hi_latn', 20);
     const cleanStyle = safeStr(textStyle, 'natural_slang', 30);
 
-    const replies = await generateRepliesWithGemini({
+    const { replies, psychologyInsight } = await generateRepliesWithGemini({
       incomingMessage: incomingMessage.trim(),
       userIntent: typeof userIntent === 'string' ? userIntent.trim() : '',
       conversationHistory: sanitizedHistory,
@@ -105,6 +105,7 @@ router.post('/generate', aiGenerationLimiter, optionalAuth, dailyIpAiLimiter, as
       success: true,
       data: {
         replies,
+        psychologyInsight: psychologyInsight || null,
         credits: {
           remaining: creditResult.remaining,
           maxCredits: creditResult.maxCredits

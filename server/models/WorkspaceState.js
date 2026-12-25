@@ -13,6 +13,7 @@ const replyOptionSchema = new mongoose.Schema(
     text: { type: String, default: '' },
     tag: { type: String, default: '' },
     meaning: { type: String, default: '' },
+    isBestPick: { type: Boolean, default: false },
     isAiGenerated: { type: Boolean, default: true }
   },
   { _id: false }
@@ -37,6 +38,7 @@ const chatTabSchema = new mongoose.Schema(
     nextIncomingMessage: { type: String, default: '' },
     nextUserIntent: { type: String, default: '' },
     smartReplies: { type: [replyOptionSchema], default: [] },
+    psychologyInsight: { type: mongoose.Schema.Types.Mixed, default: null },
     hasGenerated: { type: Boolean, default: false }
   },
   { _id: false }

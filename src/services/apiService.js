@@ -266,7 +266,11 @@ export async function fetchSmartReplies({
     if (response.ok) {
       const result = await response.json();
       if (result.success && Array.isArray(result.data?.replies) && result.data.replies.length > 0) {
-        return result.data.replies;
+        const arr = result.data.replies;
+        if (result.data.psychologyInsight) {
+          arr.psychologyInsight = result.data.psychologyInsight;
+        }
+        return arr;
       }
     } else {
       const errData = await response.json().catch(() => ({}));

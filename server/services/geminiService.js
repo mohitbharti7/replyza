@@ -174,11 +174,23 @@ function generateFallbackReplies({ incomingMessage = '', userIntent = '', tone =
   } else {
     // If no intent, respond relevantly to the incoming message tone
     if (isEnglish) {
-      if (tone === 'flirty') {
+      if (tone === 'flirty' || tone === 'feeling') {
         replies = [
-          { text: `You definitely know how to make me smile with that! 😉`, tag: 'Charming' },
-          { text: `Well, that just made my day so much more interesting ✨`, tag: 'Confident' },
-          { text: `Are you always this charming, or am I just special? 😜`, tag: 'Playful' }
+          { text: `That really means a lot — glad you shared this with me ❤️`, tag: 'Warm & Heartfelt' },
+          { text: `Honestly, I appreciate how genuine you are ✨`, tag: 'Emotionally Connected' },
+          { text: `Always here for you — tell me how you’re feeling about it 😊`, tag: 'Caring' }
+        ];
+      } else if (tone === 'logic') {
+        replies = [
+          { text: `Got it. Let’s look at the practical details and decide the clearest next step.`, tag: 'Clear & Logical' },
+          { text: `Makes sense — can you share the exact time/details so we can plan properly?`, tag: 'Practical' },
+          { text: `Noted. Let’s keep it simple and confirm what works best for both of us.`, tag: 'Sensible' }
+        ];
+      } else if (tone === 'roast' || tone === 'kalesh') {
+        replies = [
+          { text: `Bold of you to assume that works on me 😉🔥`, tag: 'Calm Burn' },
+          { text: `Respect goes both ways — let’s keep that energy consistent.`, tag: 'Firm Boundary' },
+          { text: `Nice try, though I prefer straight talk over mixed signals 😎`, tag: 'Mic Drop' }
         ];
       } else if (tone === 'professional') {
         replies = [
@@ -207,11 +219,23 @@ function generateFallbackReplies({ incomingMessage = '', userIntent = '', tone =
       ];
     } else {
       // Hinglish
-      if (tone === 'flirty') {
+      if (tone === 'flirty' || tone === 'feeling') {
         replies = [
-          { text: `Aapka message dekh kr face pe smile aa gayi! 😉`, tag: 'Charming' },
-          { text: `Waise aap hamesha itne cute baatein krte ho kya? ✨`, tag: 'Playful' },
-          { text: `Main toh wait hi kr rha tha aapke text ka! Btao aage ka kya plan h? 😉`, tag: 'Confident' }
+          { text: `Aapki baat dil ko lagi sach me, thank you share krne ke liye ❤️`, tag: 'Dil Se' },
+          { text: `Achha laga sun kr — mere liye ye matter krta h ✨`, tag: 'Warm & Caring' },
+          { text: `Main samajh rha hu, hum ispe aaram se baat kr sakte h 😊`, tag: 'Empathetic' }
+        ];
+      } else if (tone === 'logic') {
+        replies = [
+          { text: `Samajh gaya — seedha practical baat krein toh best option kya rahega?`, tag: 'Clear & Logical' },
+          { text: `Point valid h, bas exact time/details confirm kr do taaki clarity rhe.`, tag: 'Practical' },
+          { text: `Thik h, bina confusion ke jo sabse sensible step ho wahi lete h.`, tag: 'Direct & Sensible' }
+        ];
+      } else if (tone === 'roast' || tone === 'kalesh') {
+        replies = [
+          { text: `Itna attitude kaha se laate ho bhai, thoda humble bhi ho jao 😂🔥`, tag: 'Savage Roast' },
+          { text: `Seedhi baat: respect doge toh milegi, faltu drama nhi chahiye 😎`, tag: 'Firm Stand' },
+          { text: `Waah, logic ne toh aaj chhutti le li lagta h 😜🔥`, tag: 'Mic Drop' }
         ];
       } else if (tone === 'professional') {
         replies = [
@@ -235,22 +259,53 @@ function generateFallbackReplies({ incomingMessage = '', userIntent = '', tone =
     }
   }
 
-  return replies.map(r => ({
+  const mappedReplies = replies.map((r, idx) => ({
     text: applyChatContractions(r.text, language, textStyle),
     tag: r.tag,
     meaning: r.meaning || (isEnglish ? `Matlab: ${cleanIntent || 'Polite reply'}` : ''),
+    isBestPick: idx === 0,
     isAiGenerated: false
   }));
+
+  return {
+    replies: mappedReplies,
+    psychologyInsight: {
+      moodTag: tone === 'roast' ? 'Bold / Guarded 🔥' : tone === 'professional' ? 'Direct & Formal 💼' : 'Open / Conversational 💬',
+      whatTheyThink: 'Samne wala aapka clear reaction aur vibe dekhna chahta hai.',
+      suggestedMove: 'Apne select kiye hue base par crisp aur confident reply dein.',
+      bestPickIndex: 0
+    }
+  };
+}
+
+function getApproachBasisRule(tone) {
+  const t = (tone || 'feeling').toLowerCase();
+  if (t === 'feeling' || t === 'flirty' || t === 'friendly') {
+    return 'APPROACH BASIS: FEELING & EMOTION ❤️ — Connect warmly on emotions, genuine care, empathy, or charming/flirty personal warmth fitting the relationship.';
+  }
+  if (t === 'logic') {
+    return 'APPROACH BASIS: LOGIC & FACTS 🧠 — Be practical, sensible, crystal-clear, and grounded in facts, reasoning, and direct clarity.';
+  }
+  if (t === 'funny') {
+    return 'APPROACH BASIS: FUNNY & WITTY 😂 — Use clever humor, relatable wit, or playful banter that brings an instant smile.';
+  }
+  if (t === 'professional') {
+    return 'APPROACH BASIS: PROFESSIONAL & POLITE 💼 — Stay courteous, crisp, respectful, and workplace/client-appropriate.';
+  }
+  if (t === 'roast' || t === 'kalesh') {
+    return 'APPROACH BASIS: SAVAGE ROAST / STAND 🔥 — Give a sharp, confident desi comeback, witty roast, or firm respectful boundary/mic-drop.';
+  }
+  return `APPROACH BASIS: ${t.toUpperCase()} — Match this approach naturally.`;
 }
 
 /**
- * Generate Smart Replies via Gemini AI
+ * Generate Smart Replies + Live Psychology Insight via Gemini AI
  */
 export async function generateRepliesWithGemini({
   incomingMessage,
   userIntent = '',
   conversationHistory = [],
-  tone = 'flirty',
+  tone = 'feeling',
   regionalVibe = 'delhi',
   language = 'hi_latn',
   textStyle = 'natural_slang'
@@ -262,6 +317,7 @@ export async function generateRepliesWithGemini({
     return generateFallbackReplies({ incomingMessage, userIntent, tone, regionalVibe, language, textStyle });
   }
 
+  const basisRule = getApproachBasisRule(tone);
   const regionalPrompt = language === 'en'
     ? (REGIONAL_GUIDELINES_EN[regionalVibe] || REGIONAL_GUIDELINES_EN.all_india)
     : (REGIONAL_GUIDELINES[regionalVibe] || REGIONAL_GUIDELINES.all_india);
@@ -285,50 +341,54 @@ CRITICAL LANGUAGE & TRANSLATION RULES:
 
   const examplesJson =
     language === 'en'
-      ? `[
-     {"text": "I will have the final figures emailed over by 2:15 PM.", "tag": "Confident & Professional", "meaning": "Matlab: 'Aap nishchint rahiye, 2:15 tak final report mail kar dunga.' (Ye reliable aur pro lagta hai)."},
-     {"text": "Just finishing up the final verification now; sending it by 2:15 PM.", "tag": "Reassuring", "meaning": "Matlab: 'Bas last check kar raha hu, 2:15 tak bhej raha hu.' (Ye calm aur focused sound karta hai)."},
-     {"text": "The report is nearly there; I'll send it over to you shortly before 2:15 PM.", "tag": "Direct", "meaning": "Matlab: 'Report bas ready hai, 2:15 se pehle aapke paas hogi.' (Ye seedha aur polite hai)."}
-   ]`
-      : language === 'hi'
-      ? `[
-     {"text": "मैं 2:15 बजे तक अंतिम आंकड़े ईमेल कर दूँगा।", "tag": "आत्मविश्वासी और पेशेवर", "meaning": "स्पष्ट और समय पर दिया गया उत्तर।"},
-     {"text": "बस अंतिम जांच पूरी हो रही है, 2:15 बजे तक भेज रहा हूँ।", "tag": "सहज", "meaning": "काम में प्रगति और भरोसेमंद रुख।"},
-     {"text": "रिपोर्ट लगभग तैयार है, 2:15 बजे तक आपके पास होगी।", "tag": "सटीक", "meaning": "समयबद्ध और विनम्र।"}
-   ]`
-      : `[
+      ? `{
+  "psychologyInsight": {
+    "moodTag": "Direct & Time-Focused 💼",
+    "whatTheyThink": "Wo quick confirmation aur reliability chahte hain, zyada detail me nahi jaana chahte.",
+    "suggestedMove": "Seedha exact time bata kar unhe reassure karo — Option 1 best rahega.",
+    "bestPickIndex": 0
+  },
+  "replies": [
+     {"text": "I will have the final figures emailed over by 2:15 PM.", "tag": "Confident & Clear", "meaning": "Matlab: 'Aap nishchint rahiye, 2:15 tak final report mail kar dunga.'"},
+     {"text": "Just finishing up the final verification now; sending it by 2:15 PM.", "tag": "Reassuring", "meaning": "Matlab: 'Bas last check kar raha hu, 2:15 tak bhej raha hu.'"},
+     {"text": "The report is nearly there; I'll send it over shortly before 2:15 PM.", "tag": "Polite & Crisp", "meaning": "Matlab: 'Report bas ready hai, 2:15 se pehle aapke paas hogi.'"}
+   ]
+}`
+      : `{
+  "psychologyInsight": {
+    "moodTag": "Direct & Time-Focused 💼",
+    "whatTheyThink": "Wo quick confirmation chahte hain taaki kaam aage badh sake.",
+    "suggestedMove": "Clear time confirm kar do — Option 1 sabse solid rahega.",
+    "bestPickIndex": 0
+  },
+  "replies": [
      {"text": "Final review done h, 2:15 PM tak pakka email kr dunga.", "tag": "Direct & Reliable", "meaning": "Matlab: 'Review pura ho gaya h, 2:15 tak email mil jayega.'"},
      {"text": "Bas last check bacha h yr, 2:15 tak file aapke inbox me hogi.", "tag": "Reassuring", "meaning": "Matlab: 'Tension mat lo, 2:15 tak report share kr dunga.'"},
      {"text": "Report almost ready h, 2:15 PM se pehle bhejta hu.", "tag": "Confident", "meaning": "Matlab: 'Kaam speed me chal rha h, time se pehle bhej dunga.'"}
-   ]`;
+   ]
+}`;
 
   const systemInstruction = `
-You are Replyza, an intelligent, empathetic modern AI chat assistant that drafts realistic, ultra-natural chat replies for WhatsApp, Instagram, work, and personal conversations.
+You are Replyza, an empathetic AI conversation & psychology coach that drafts realistic chat replies AND reads the other person's psychology in real time.
 
-CRITICAL INSTRUCTIONS & CONVERSATION UNDERSTANDING:
+CRITICAL INSTRUCTIONS:
 1. DEEP CONVERSATION RELEVANCE:
    - Carefully read the "Incoming message received" and the ongoing "Recent Conversation Context".
-   - You MUST understand the specific real-life scenario being discussed (e.g. work deadlines, college assignments, health, emotions, late replies, jokes, plans, questions).
-   - NEVER default to coffee, dinner, or date plans unless the incoming message or conversation context specifically mentions meeting up!
-   - Every single reply option MUST directly respond to what the other person actually asked or stated.
-2. USER INTENT & ROUGH / BROKEN ENGLISH HANDLING:
-   - If "What I want to convey" (userIntent) is provided, ALL 3 reply options MUST accurately express that exact intent or meaning, phrased with different nuances/styles matching the requested tone.
-   - If the user writes in rough or broken English, with spelling errors, grammatical mistakes, or mixed Hindi/Hinglish (e.g., "I not do today fever tomorrow give", "boss angry delay report"), understand the core meaning with empathy, correct all grammatical flaws naturally, and produce 3 elegant, fluent, modern English alternatives.
-3. HINDI MEANING & CONFIDENCE SUBTEXT:
-   - For every single reply option, you MUST include a "meaning" field containing a concise 1-line explanation in conversational Hindi/Hinglish (e.g. "Matlab: '...' (Vibe note)").
-   - This gives Indian users who understand English 100% confidence and safety before sending.
-4. Tone required: ${tone.toUpperCase()}. (flirty = playful chemistry & charm; friendly = warm, supportive & casual; professional = polite, crisp, workplace appropriate; funny = witty banter & relatable humor; kalesh = brutal, witty, savage desi comebacks, hilarious roasts, standup comedian style mic-drops, street-smart Indian banter, savage clapbacks that completely shut down taunts, arrogance, or group chat arguments with humor and supreme confidence!).
-5. Regional Nuance: ${regionalPrompt}
-6. ${languagePrompt}
-7. ${stylePrompt}
-8. You must return EXACTLY 3 DISTINCT reply options:
-   - Option 1: Smooth, direct, or confident (or Sarcastic Cold Burn if Kalesh).
-   - Option 2: Energetic, reassuring, or warm (or Desi Kalesh Roast if Kalesh).
-   - Option 3: Playful, witty, or relaxed (or Mic Drop / Total Shutdown if Kalesh).
-9. The output MUST be a strict valid JSON array containing 3 objects with "text", "tag", and "meaning" fields.
-   Example format:
+   - Understand the exact scenario (work deadlines, dating/crush, friendship, family, finances, awkward moments). NEVER default to coffee/dinner unless the chat mentions meeting up.
+2. USER'S MANDATORY ANSWER BASIS:
+   - ${basisRule}
+   - ALL 3 replies MUST strictly follow this user-selected Approach Basis!
+3. USER INTENT & ROUGH / BROKEN ENGLISH HANDLING:
+   - If "What I want to convey" (userIntent) is provided, ALL 3 reply options MUST express that exact intent fluently in the chosen language.
+4. LIVE PSYCHOLOGY INSIGHT (Samne Wale Ki Psychology):
+   - Analyze what the OTHER PERSON is thinking/feeling behind their message ("whatTheyThink" in simple Hinglish/Hindi, 1-2 short sentences) + short "moodTag" + actionable "suggestedMove" advising the user which reply angle works best + "bestPickIndex" (0, 1, or 2 — the strongest psychological pick among the 3 replies).
+5. HINDI MEANING & CONFIDENCE SUBTEXT:
+   - Every reply option MUST have a "meaning" field in simple conversational Hinglish/Hindi explaining what the reply conveys.
+6. Regional Nuance: ${regionalPrompt}
+7. ${languagePrompt}
+8. ${stylePrompt}
+9. Output MUST be a strict valid JSON object ONLY (no markdown fences) matching this structure:
    ${examplesJson}
-10. Do not include markdown codeblocks (\`\`\`json) outside the JSON. Return raw parseable JSON only.
 `;
 
   let historySection = '';
@@ -342,13 +402,14 @@ CRITICAL INSTRUCTIONS & CONVERSATION UNDERSTANDING:
 
   const userPrompt = `
 ${historySection}Incoming message received from other person: "${incomingMessage}"
-${userIntent ? `What I want to convey or say in response: "${userIntent}"` : 'I want to respond naturally in the selected tone based on the conversation flow.'}
+User selected Answer Basis: ${tone.toUpperCase()}
+${userIntent ? `What user wants to convey: "${userIntent}"` : 'User wants the best natural replies following the selected Answer Basis and the other person psychology.'}
 
-Draft the 3 best reply options now.
+Analyze their psychology and draft the 3 best reply options now.
 `;
 
   // Multi-model resilience: ultra-fast primary model with preview backup
-  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview'];
+  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest'];
 
   for (const modelName of candidateModels) {
     try {
@@ -365,15 +426,31 @@ Draft the 3 best reply options now.
 
       // Clean JSON formatting if enclosed in code blocks
       const cleanJson = responseText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-      const parsedReplies = JSON.parse(cleanJson);
+      const parsed = JSON.parse(cleanJson);
 
-      if (Array.isArray(parsedReplies) && parsedReplies.length > 0) {
-        return parsedReplies.slice(0, 3).map(item => ({
-          text: applyChatContractions(item.text, language, textStyle),
-          tag: item.tag || 'Smart Reply',
-          meaning: item.meaning || '',
-          isAiGenerated: true
-        }));
+      const rawReplies = Array.isArray(parsed) ? parsed : parsed?.replies;
+      const rawInsight = !Array.isArray(parsed) ? parsed?.psychologyInsight : null;
+      const rawBestIdx = Number(rawInsight?.bestPickIndex);
+      const bestPickIndex = Number.isInteger(rawBestIdx) && rawBestIdx >= 0 && rawBestIdx < 3 ? rawBestIdx : 0;
+
+      if (Array.isArray(rawReplies) && rawReplies.length > 0) {
+        return {
+          replies: rawReplies.slice(0, 3).map((item, idx) => ({
+            text: applyChatContractions(item.text, language, textStyle),
+            tag: item.tag || 'Smart Reply',
+            meaning: item.meaning || '',
+            isBestPick: idx === bestPickIndex,
+            isAiGenerated: true
+          })),
+          psychologyInsight: rawInsight && rawInsight.whatTheyThink
+            ? {
+                moodTag: rawInsight.moodTag || 'Live Read 🧠',
+                whatTheyThink: rawInsight.whatTheyThink,
+                suggestedMove: rawInsight.suggestedMove || '',
+                bestPickIndex
+              }
+            : null
+        };
       }
     } catch (modelErr) {
       console.warn(`[GeminiService] Model ${modelName} notice: ${modelErr.message}. Trying backup model.`);
@@ -412,7 +489,7 @@ Return raw JSON only, no markdown formatting.
 
   const userPrompt = `Message to decode: "${incomingMessage.trim()}"`;
 
-  for (const modelName of ['gemini-3.1-flash-lite', 'gemini-3-flash-preview']) {
+  for (const modelName of ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest']) {
     try {
       const model = client.getGenerativeModel({
         model: modelName,
@@ -500,32 +577,39 @@ CRITICAL INSTRUCTIONS:
    - Identify the LAST message sent by the other person that needs a reply.
    - Understand the context of the chat thread (humor, sarcasm, plans, dating chemistry).
 2. Generate EXACTLY 3 DISTINCT reply options matching:
-   - Tone: ${tone.toUpperCase()}
+   - ${getApproachBasisRule(tone)}
    - Regional Nuance: ${regionalPrompt}
    - ${languagePrompt}
    - ${stylePrompt}
    ${userIntent ? `- User wants to convey/express: "${userIntent}"` : ''}
-3. The output MUST be a strict valid JSON object in this format:
+3. Also provide a short "psychologyInsight" reading what the other person is thinking and advising the best move.
+4. The output MUST be a strict valid JSON object in this format:
    {
      "detectedSender": "Name or 'Them'",
      "detectedIncomingMessage": "The exact latest message sent by them",
      "conversationSummary": "Short 1-sentence summary of the conversation context",
+     "psychologyInsight": {
+       "moodTag": "Short 2-4 word mood + 1 emoji",
+       "whatTheyThink": "1-2 short sentences in simple Hinglish about their mindset",
+       "suggestedMove": "1 concise sentence advising best reply move",
+       "bestPickIndex": 0
+     },
      "replies": [
        {"text": "Option 1 text", "tag": "Charming & Direct", "meaning": "Matlab: '...' (Vibe explanation)"},
        {"text": "Option 2 text", "tag": "Enthusiastic", "meaning": "Matlab: '...' (Vibe explanation)"},
        {"text": "Option 3 text", "tag": "Playful", "meaning": "Matlab: '...' (Vibe explanation)"}
      ]
    }
-4. Return raw JSON only.
+5. Return raw JSON only.
 `;
 
   const userPrompt = `
 Analyze this chat screenshot.
 ${userIntent ? `Additional user intent / note: "${userIntent}"` : ''}
-Extract the last incoming message from the other person and generate the 3 best reply options.
+Extract the last incoming message from the other person and generate the 3 best reply options + live psychology insight.
 `;
 
-  const candidateModels = ['gemini-3-flash-preview', 'gemini-3.8-flash'];
+  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest'];
 
   for (const modelName of candidateModels) {
     try {
@@ -550,16 +634,27 @@ Extract the last incoming message from the other person and generate the 3 best 
       const responseText = result.response.text().trim();
       const cleanJson = responseText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       const parsed = JSON.parse(cleanJson);
+      const rawBestIdx = Number(parsed?.psychologyInsight?.bestPickIndex);
+      const bestPickIndex = Number.isInteger(rawBestIdx) && rawBestIdx >= 0 && rawBestIdx < 3 ? rawBestIdx : 0;
 
       if (parsed && Array.isArray(parsed.replies) && parsed.replies.length > 0) {
         return {
           detectedSender: parsed.detectedSender || 'Them',
           detectedIncomingMessage: parsed.detectedIncomingMessage || 'Latest message in screenshot',
           conversationSummary: parsed.conversationSummary || '',
-          replies: parsed.replies.slice(0, 3).map(item => ({
+          psychologyInsight: parsed.psychologyInsight && parsed.psychologyInsight.whatTheyThink
+            ? {
+                moodTag: parsed.psychologyInsight.moodTag || 'Live Read 🧠',
+                whatTheyThink: parsed.psychologyInsight.whatTheyThink,
+                suggestedMove: parsed.psychologyInsight.suggestedMove || '',
+                bestPickIndex
+              }
+            : null,
+          replies: parsed.replies.slice(0, 3).map((item, idx) => ({
             text: applyChatContractions(item.text, language, textStyle),
             tag: item.tag || 'Smart Reply',
             meaning: item.meaning || '',
+            isBestPick: idx === bestPickIndex,
             isAiGenerated: true
           })),
           isAiGenerated: true
@@ -570,11 +665,13 @@ Extract the last incoming message from the other person and generate the 3 best 
     }
   }
 
+  const fb = generateFallbackReplies({ incomingMessage: 'Hey! What is up?', userIntent, tone, regionalVibe, language, textStyle });
   return {
     detectedSender: 'Them',
     detectedIncomingMessage: 'Unable to analyze screenshot.',
     conversationSummary: '',
-    replies: generateFallbackReplies({ incomingMessage: 'Hey! What is up?', userIntent, tone, regionalVibe, language, textStyle }),
+    psychologyInsight: fb.psychologyInsight,
+    replies: fb.replies,
     isAiGenerated: false
   };
 }
@@ -736,9 +833,11 @@ export async function analyzeChatPsychologyWithGemini({
 
   const toneInstructions = {
     auto: 'Craft the 3 recommendedReplies around your smartest psychological bestMove strategy.',
-    funny: 'Craft ALL 3 recommendedReplies in a FUNNY, witty, lighthearted, banter-filled style that makes them smile/laugh while fitting the psychology.',
-    roast: 'Craft ALL 3 recommendedReplies in a SAVAGE ROAST / KALESH comeback style — witty desi burns, sharp sarcasm, or confident mic-drops without crossing into hate speech.',
-    professional: 'Craft ALL 3 recommendedReplies in a POLITE, CRISP, PROFESSIONAL workplace-appropriate style that stays respectful, clear, and firm.',
+    feeling: 'Craft ALL 3 recommendedReplies on the basis of FEELING & EMOTION ❤️ — warm, emotionally attuned, caring/romantic or heartfelt connection matching the situation.',
+    logic: 'Craft ALL 3 recommendedReplies on the basis of LOGIC & FACTS 🧠 — calm, practical, sensible, crystal-clear reasoning without emotional overthinking.',
+    funny: 'Craft ALL 3 recommendedReplies on the basis of FUNNY & WITTY 😂 — lighthearted, clever banter that brings a smile while fitting the psychology.',
+    roast: 'Craft ALL 3 recommendedReplies on the basis of SAVAGE ROAST / STAND 🔥 — witty desi burns, sharp sarcasm, or firm confident boundary/mic-drop.',
+    professional: 'Craft ALL 3 recommendedReplies on the basis of PROFESSIONAL & POLITE 💼 — crisp, respectful, workplace-appropriate, and clear.',
     flirty: 'Craft ALL 3 recommendedReplies in a CHARMING, FLIRTY, playful chemistry style.',
     friendly: 'Craft ALL 3 recommendedReplies in a WARM, CHILL, FRIENDLY casual style.'
   };
@@ -862,7 +961,7 @@ Requested reply style: ${replyTone}.
 Return the complete JSON Mind Reader report now.
 `;
 
-  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview'];
+  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest'];
   for (const modelName of candidateModels) {
     try {
       const model = client.getGenerativeModel({

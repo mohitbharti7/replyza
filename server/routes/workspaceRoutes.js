@@ -45,9 +45,18 @@ function sanitizeChats(chats) {
             text: safeStr(r?.text, '', 2000),
             tag: safeStr(r?.tag, '', 80),
             meaning: safeStr(r?.meaning, '', 500),
+            isBestPick: Boolean(r?.isBestPick),
             isAiGenerated: Boolean(r?.isAiGenerated)
           }))
         : [],
+      psychologyInsight: c.psychologyInsight && typeof c.psychologyInsight === 'object'
+        ? {
+            moodTag: safeStr(c.psychologyInsight.moodTag, '', 80),
+            whatTheyThink: safeStr(c.psychologyInsight.whatTheyThink, '', 500),
+            suggestedMove: safeStr(c.psychologyInsight.suggestedMove, '', 400),
+            bestPickIndex: Number.isInteger(c.psychologyInsight.bestPickIndex) ? c.psychologyInsight.bestPickIndex : 0
+          }
+        : null,
       hasGenerated: Boolean(c.hasGenerated)
     }));
 }

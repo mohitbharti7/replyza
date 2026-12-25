@@ -67,11 +67,20 @@ const OPENER_CATEGORIES = [
   }
 ];
 
+const OPENER_BASES = [
+  { id: 'feeling', label: '❤️ Feeling & Emotion' },
+  { id: 'logic', label: '🧠 Logic & Facts' },
+  { id: 'funny', label: '😂 Funny & Witty' },
+  { id: 'professional', label: '💼 Professional & Polite' },
+  { id: 'roast', label: '🔥 Savage Roast / Stand' }
+];
+
 export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard, onContinueInChat, privateMode = false }) {
   const { user, openLimitModal, refreshCreditsFromBackend } = useAuth?.() || {};
 
   const [categoryId, setCategoryId] = useState('new_contact');
-  const [tone, setTone] = useState('friendly');
+  const [tone, setTone] = useState('');
+  const [basisError, setBasisError] = useState(false);
   const [language, setLanguage] = useState('hi_latn');
   const [regionalVibe, setRegionalVibe] = useState('delhi');
   const [contextInput, setContextInput] = useState(OPENER_CATEGORIES[0].presets[0].prompt);
@@ -100,7 +109,6 @@ export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard, onC
 
   const handleSelectCategory = (cat) => {
     setCategoryId(cat.id);
-    setTone(cat.defaultTone);
     setContextInput(cat.presets[0].prompt);
   };
 
@@ -110,6 +118,12 @@ export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard, onC
       if (triggerToast) triggerToast('Story ya situation ke baare me thoda likhein ya preset chunein!');
       return;
     }
+    if (!tone) {
+      setBasisError(true);
+      if (triggerToast) triggerToast('⚠️ Pehle select karein ki message kis base par dena hai!');
+      return;
+    }
+    setBasisError(false);
 
     setIsGenerating(true);
     try {
@@ -300,6 +314,43 @@ export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard, onC
         placeholder="e.g., 'She posted a Goa sunset story with a coffee mug', 'Pitching video editing to a YouTuber'..."
       />
 
+      {/* Mandatory Approach Basis Selector */}
+      <div style={{
+        marginTop: '12px',
+        padding: '10px 12px',
+        borderRadius: '12px',
+        background: basisError ? 'rgba(239, 68, 68, 0.1)' : 'rgba(15, 23, 42, 0.55)',
+        border: basisError ? '1px solid rgba(239, 68, 68, 0.7)' : '1px solid rgba(255, 255, 255, 0.08)'
+      }}>
+        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: basisError ? '#FCA5A5' : '#E2E8F0', marginBottom: '7px' }}>
+          Message kis base par dena hai? <span style={{ color: '#F472B6' }}>* (Select karna zaroori hai)</span>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+          {OPENER_BASES.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => {
+                setTone(b.id);
+                setBasisError(false);
+              }}
+              style={{
+                padding: '6px 11px',
+                borderRadius: '9999px',
+                border: tone === b.id ? '1px solid #EC4899' : '1px solid rgba(148, 163, 184, 0.22)',
+                background: tone === b.id ? 'rgba(236, 72, 153, 0.26)' : 'rgba(15, 23, 42, 0.7)',
+                color: tone === b.id ? '#FFFFFF' : '#CBD5E1',
+                fontSize: '0.76rem',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              {b.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Compact Tuning Row */}
       <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '12px', alignItems: 'center' }}>
         <select
@@ -312,19 +363,6 @@ export default function IcebreakerGenerator({ triggerToast, onOpenStoryCard, onC
           {SUPPORTED_REPLY_LANGUAGES.map(l => (
             <option key={l.code} value={l.code}>{l.flag} {l.label}</option>
           ))}
-        </select>
-
-        <select
-          className="sidebar-select-dropdown"
-          style={{ width: 'auto', minWidth: '130px' }}
-          value={tone}
-          onChange={(e) => setTone(e.target.value)}
-          aria-label="Opener tone"
-        >
-          <option value="flirty">💖 Flirty / Smooth</option>
-          <option value="friendly">🤝 Friendly / Warm</option>
-          <option value="funny">😂 Witty / Funny</option>
-          <option value="professional">💼 Professional Pitch</option>
         </select>
 
         <select

@@ -23,12 +23,11 @@ import { useAuth } from '../context/AuthContext';
 import VoiceMicButton from './VoiceMicButton';
 
 const PSYCH_REPLY_TONES = [
-  { id: 'auto', label: '🎯 Smart Auto' },
-  { id: 'funny', label: '😂 Funny' },
-  { id: 'roast', label: '🔥 Roast / Kalesh' },
-  { id: 'professional', label: '💼 Professional' },
-  { id: 'flirty', label: '💖 Flirty' },
-  { id: 'friendly', label: '🤝 Friendly' }
+  { id: 'feeling', label: '❤️ Feeling & Emotion' },
+  { id: 'logic', label: '🧠 Logic & Facts' },
+  { id: 'funny', label: '😂 Funny & Witty' },
+  { id: 'professional', label: '💼 Professional & Polite' },
+  { id: 'roast', label: '🔥 Savage Roast / Stand' }
 ];
 
 const USER_FEELINGS = [
@@ -113,7 +112,8 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, onCo
   const [screenshotImage, setScreenshotImage] = useState(null);
   const [screenshotMime, setScreenshotMime] = useState('image/png');
   const [language, setLanguage] = useState('hi_latn');
-  const [replyTone, setReplyTone] = useState('auto');
+  const [replyTone, setReplyTone] = useState('');
+  const [basisError, setBasisError] = useState(false);
   const [userIntent, setUserIntent] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isRedrafting, setIsRedrafting] = useState(false);
@@ -174,9 +174,10 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, onCo
     reader.readAsDataURL(file);
   };
 
-  const handleAnalyze = async (overrideText = null, overrideRel = null) => {
+  const handleAnalyze = async (overrideText = null, overrideRel = null, overrideTone = null) => {
     const activeText = overrideText !== null ? overrideText : messagesText;
     const activeRel = overrideRel || relationship;
+    const activeTone = overrideTone || replyTone;
 
     if (inputMode === 'screenshot' && !screenshotImage) {
       if (triggerToast) triggerToast('Pehle chat screenshot upload ya paste karein 📸');
@@ -186,6 +187,12 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, onCo
       if (triggerToast) triggerToast('Samne wale ke messages paste karein ya demo chunein!');
       return;
     }
+    if (!activeTone) {
+      setBasisError(true);
+      if (triggerToast) triggerToast('⚠️ Pehle select karein ki answer kis base par dena hai!');
+      return;
+    }
+    setBasisError(false);
 
     setIsAnalyzing(true);
     try {
@@ -195,7 +202,7 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, onCo
         mimeType: screenshotMime,
         relationship: activeRel,
         language,
-        replyTone,
+        replyTone: activeTone,
         userIntent: userIntent.trim(),
         userFeeling
       });
@@ -206,7 +213,7 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, onCo
           relationship: activeRel,
           messagesText: activeText.trim() || data?.detectedMessage || '',
           language,
-          replyTone,
+          replyTone: activeTone,
           userIntent: userIntent.trim(),
           userFeeling,
           report: data
@@ -284,10 +291,13 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, onCo
   };
 
   const handleTryScenario = (scen) => {
+    const demoTone = scen.rel === 'work' ? 'professional' : 'feeling';
     setInputMode('text');
     setRelationship(scen.rel);
+    setReplyTone(demoTone);
+    setBasisError(false);
     setMessagesText(scen.text);
-    handleAnalyze(scen.text, scen.rel);
+    handleAnalyze(scen.text, scen.rel, demoTone);
   };
 
   const handleCopyReply = async (text, idx) => {
@@ -575,17 +585,26 @@ export default function PsychologyAnalyzer({ triggerToast, onOpenStoryCard, onCo
           </div>
         )}
 
-        {/* Step 2.5: Optional User Intent + Reply Style Selector */}
-        <div style={{ marginBottom: '12px' }}>
-          <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#E2E8F0', marginBottom: '6px' }}>
-            3. Reply kis style me chahiye? <span style={{ color: '#94A3B8', fontWeight: 400 }}>(Funny, Roast, Professional...)</span>
+        {/* Step 3.5: Mandatory Reply Basis + Optional User Intent */}
+        <div style={{
+          marginBottom: '12px',
+          padding: '10px 12px',
+          borderRadius: '12px',
+          background: basisError ? 'rgba(239, 68, 68, 0.1)' : 'rgba(15, 23, 42, 0.45)',
+          border: basisError ? '1px solid rgba(239, 68, 68, 0.7)' : '1px solid rgba(255, 255, 255, 0.08)'
+        }}>
+          <div style={{ fontSize: '0.8rem', fontWeight: 700, color: basisError ? '#FCA5A5' : '#E2E8F0', marginBottom: '6px' }}>
+            3. Answer kis base par dena hai? <span style={{ color: '#F472B6' }}>* (Select karna zaroori hai)</span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
             {PSYCH_REPLY_TONES.map((t) => (
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setReplyTone(t.id)}
+                onClick={() => {
+                  setReplyTone(t.id);
+                  setBasisError(false);
+                }}
                 style={{
                   padding: '5px 11px',
                   borderRadius: '9999px',
