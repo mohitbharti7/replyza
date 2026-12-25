@@ -61,40 +61,6 @@ import {
 } from '../services/apiService';
 import { useAuth } from '../context/AuthContext';
 
-const QUICK_INTENTS = {
-  professional: [
-    { label: 'Confirm: Sending by exact time ⏰', hint: 'Haan review ho gaya hai, thodi der me email kar dunga' },
-    { label: 'Ask for 1 day extension ⏳', hint: '1 din ka extra time chahiye data cross-check karne ke liye' },
-    { label: 'Busy in meeting right now 📞', hint: 'Abhi meeting me hu, 15-20 min me call join karta hu' },
-    { label: 'Need more clarification ❓', hint: 'Kripya thoda aur context share kijiye taaki start kar saku' },
-    { label: 'Politely decline / overloaded 💼', hint: 'Abhi capacity full hai, next week start kar sakte hain' }
-  ],
-  flirty: [
-    { label: 'Tease them playfully 😉', hint: 'Aap hamesha itna drama karte ho ya sirf mere sath?' },
-    { label: 'Agree to meet / coffee ☕', hint: 'Done deal, jagah aap decide karo aur time main' },
-    { label: 'Play hard to get ✨', hint: 'Dekhte hain kal schedule kaisa rehta hai, free hua toh pakka' },
-    { label: 'Smooth compliment 🔥', hint: 'Aapka taste kaafi unique aur impressive hai' }
-  ],
-  friendly: [
-    { label: "Totally in! Count me in 🤝", hint: 'Bhai bilkul chalte hain, main 100% ready hu' },
-    { label: 'Stuck today, next time 🛋️', hint: 'Aaj thoda fas gaya hu yr, weekend pe pakka milte hain' },
-    { label: 'Tell me more! 🍿', hint: 'Arre kya hua poori baat detail me batao' },
-    { label: 'Send location & time 📍', hint: 'Time aur exact location confirm kar do' }
-  ],
-  funny: [
-    { label: 'Sarcastic comeback 😂', hint: 'Aapka logic NASA ko study karna chahiye' },
-    { label: 'Dramatic excuse 🎭', hint: 'Alsi hone ka gold medal milna chahiye mujhe' },
-    { label: 'Teasing suspicion 😜', hint: '10 out of 10 for the suspense boss' }
-  ],
-  kalesh: [
-    { label: 'Brutal savage roast 🔥', hint: 'Iska ghamand todne wala brutal comeback do' },
-    { label: 'Sarcastic laugh / Clapback 😂', hint: 'Arey kehna kya chahte ho style me savage reply do' },
-    { label: 'Shut down completely 🤐', hint: 'Seedha bolo apne kaam se kaam rakhe' },
-    { label: 'Mic drop / Out of league 👑', hint: 'Classy way me bol do I am out of your league' },
-    { label: 'Ashneer style "Bhai kya kar raha hai?" 🦈', hint: 'Bhai kya kar raha hai tu style me savage reality check do' }
-  ]
-};
-
 const DEFAULT_CHATS = [
   {
     id: 'chat_crush',
@@ -970,21 +936,6 @@ export default function AssistantTool({ onCopied }) {
       if (onCopied) onCopied('Could not decode message right now.');
     } finally {
       setIsDecoding(false);
-    }
-  };
-
-  // 1-Tap Quick Intent Selector
-  const handleSelectQuickIntent = (hintText) => {
-    if (isContinuingChat) {
-      setNextUserIntent(hintText);
-      if (nextIncomingMessage.trim()) {
-        handleGenerateNextTurn(0, hintText);
-      }
-    } else {
-      setUserIntent(hintText);
-      if (receivedMessage.trim()) {
-        handleGenerate(0, hintText);
-      }
     }
   };
 
@@ -2400,43 +2351,12 @@ export default function AssistantTool({ onCopied }) {
                     </div>
                   )}
 
-                  {/* 💡 Quick 1-Tap Intent Ideas */}
-                  <div style={{ marginTop: '14px', marginBottom: '8px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                      <span style={{ fontSize: '0.78rem', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <Sparkles size={13} color="#F59E0B" />
-                        <strong style={{ color: '#E2E8F0' }}>Quick Ideas:</strong> Kya reply dena chahte ho? (1-Tap):
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                      {(QUICK_INTENTS[replyVibe] || QUICK_INTENTS.friendly).map((chip, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => handleSelectQuickIntent(chip.hint)}
-                          style={{
-                            background: userIntent === chip.hint ? 'rgba(79, 70, 229, 0.45)' : 'rgba(30, 41, 59, 0.7)',
-                            color: userIntent === chip.hint ? '#FFFFFF' : '#CBD5E1',
-                            border: userIntent === chip.hint ? '1px solid #818CF8' : '1px solid rgba(148, 163, 184, 0.2)',
-                            borderRadius: '7px',
-                            padding: '4px 10px',
-                            fontSize: '0.74rem',
-                            fontWeight: userIntent === chip.hint ? 600 : 500,
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease'
-                          }}
-                        >
-                          {chip.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
                   {/* ✍️ Broken / Rough English Reassurance Note */}
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
+                    marginTop: '12px',
                     marginBottom: '6px',
                     fontSize: '0.74rem',
                     color: '#94A3B8'
@@ -2765,40 +2685,8 @@ export default function AssistantTool({ onCopied }) {
                   </div>
                 )}
 
-                {/* 💡 Quick 1-Tap Intent Ideas for Next Turn */}
-                <div style={{ marginTop: '12px', marginBottom: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '0.78rem', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Sparkles size={13} color="#F59E0B" />
-                      <strong style={{ color: '#E2E8F0' }}>Quick Ideas:</strong> Kya reply dena chahte ho? (1-Tap):
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {(QUICK_INTENTS[replyVibe] || QUICK_INTENTS.friendly).map((chip, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => handleSelectQuickIntent(chip.hint)}
-                        style={{
-                          background: nextUserIntent === chip.hint ? 'rgba(79, 70, 229, 0.45)' : 'rgba(30, 41, 59, 0.7)',
-                          color: nextUserIntent === chip.hint ? '#FFFFFF' : '#CBD5E1',
-                          border: nextUserIntent === chip.hint ? '1px solid #818CF8' : '1px solid rgba(148, 163, 184, 0.2)',
-                          borderRadius: '7px',
-                          padding: '4px 10px',
-                          fontSize: '0.74rem',
-                          fontWeight: nextUserIntent === chip.hint ? 600 : 500,
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease'
-                        }}
-                      >
-                        {chip.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
                 {/* Optional Intent for Next Reply */}
-                <div className="simple-input-label-row">
+                <div className="simple-input-label-row" style={{ marginTop: '12px' }}>
                   <label htmlFor="next-intent-input" className="simple-field-label">
                     What Do You Want to Say Next? <span className="optional-tag">Optional</span>
                   </label>
