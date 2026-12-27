@@ -46,65 +46,36 @@ export function getGeminiClient() {
   return genAI;
 }
 
-// Regional Nuance Guidelines (Hindi / Hinglish)
+// Regional Nuance Guidelines (Hindi / Hinglish — subtle tone only, never force unrelated city clichés)
 const REGIONAL_GUIDELINES = {
-  delhi: 'Vibe: Delhi / NCR swag, street-smart slang ("kya scene h", "yr", "sahi m", "momos/CP", high energy). Natural and confident.',
-  kashmir: 'Vibe: Kashmiri gentle warmth, poetic, respectful, soothing nuances ("thand", "garam chai/kehwa", "haseen mausam", sukoon).',
-  punjab: 'Vibe: Punjab / Chandigarh high-spirited, affectionate, lively ("veere/ji", "scene set h", warm smile, enthusiastic).',
-  mumbai: 'Vibe: Mumbai bindaas, cutting chai, Marine Drive / Bandstand, "sorted h boss", chill, fast-paced and witty.',
-  bangalore: 'Vibe: Bangalore techie chill, filter coffee, Church Street / Koramangala / Indiranagar cafe vibes, beating traffic.',
-  lucknow: 'Vibe: UP / Lucknow tehzeeb, courteous wit, sweet charm, respectful ("hum/aap", "hukm", polite banter).',
-  kolkata: 'Vibe: Sweet, cultured, adda & coffee warmth, artistic and gentle touch.',
-  all_india: 'Vibe: Modern pan-India casual chat rhythm, natural and relatable.'
+  delhi: 'Vibe: Confident, witty, warm urban North Indian chat tone (subtle, never force fake slang).',
+  kashmir: 'Vibe: Gentle, warm, respectful, calm and poetic warmth.',
+  punjab: 'Vibe: Warm-hearted, lively, affectionate and cheerful energy.',
+  mumbai: 'Vibe: Chill, sorted, quick-witted and breezy conversational tone.',
+  bangalore: 'Vibe: Relaxed, modern, warm and thoughtful vibe.',
+  lucknow: 'Vibe: Courteous wit, sweet charm and respectful warmth.',
+  kolkata: 'Vibe: Sweet, thoughtful, gentle and warm conversational touch.',
+  all_india: 'Vibe: Modern, natural pan-India WhatsApp/Instagram chat rhythm — effortless and relatable.'
 };
 
 // Regional Nuance Guidelines for Pure English (Zero Hindi words, natural contemporary English)
 const REGIONAL_GUIDELINES_EN = {
-  delhi: 'Vibe: Delhi NCR energetic urban vibe, confident, witty city talk (Connaught Place, rooftop cafes, lively plans). 100% in natural English without any Hindi words.',
-  kashmir: 'Vibe: Kashmiri gentle warmth, poetic, respectful, soothing calmness (pleasant chill, cozy cafes). 100% in natural English without any Hindi words.',
-  punjab: 'Vibe: High-spirited, warm, affectionate, cheerful energy. 100% in natural English without any Hindi words.',
-  mumbai: 'Vibe: Mumbai chill, breezy coast & cafe vibes (Marine Drive, coffee, quick banter). 100% in natural English without any Hindi words.',
-  bangalore: 'Vibe: Techie cool, cafe culture (Indiranagar, Koramangala). 100% in natural English without any Hindi words.',
-  lucknow: 'Vibe: Courteous wit, graceful charm, polite warmth. 100% in natural English without any Hindi words.',
-  kolkata: 'Vibe: Sweet, cultured, coffee warmth, artistic touch. 100% in natural English without any Hindi words.',
+  delhi: 'Vibe: Confident, witty, warm contemporary urban English without forced slang. 100% in natural English without any Hindi words.',
+  kashmir: 'Vibe: Gentle, warm, respectful and thoughtful English. 100% in natural English without any Hindi words.',
+  punjab: 'Vibe: High-spirited, warm, affectionate and cheerful English. 100% in natural English without any Hindi words.',
+  mumbai: 'Vibe: Chill, breezy, quick-witted contemporary English. 100% in natural English without any Hindi words.',
+  bangalore: 'Vibe: Relaxed, modern, thoughtful English. 100% in natural English without any Hindi words.',
+  lucknow: 'Vibe: Courteous wit, graceful charm and polite warmth. 100% in natural English without any Hindi words.',
+  kolkata: 'Vibe: Sweet, cultured, gentle conversational English. 100% in natural English without any Hindi words.',
   all_india: 'Vibe: Contemporary pan-India casual chat rhythm, natural, friendly and relatable. 100% in natural English without any Hindi words.'
 };
 
 /**
- * Anti-AI texting post-processor to ensure chat abbreviations match natural texting.
+ * Light whitespace cleanup only — preserve natural readable spelling instead of mangling words.
  */
-function applyChatContractions(text, language, textStyle) {
-  if (!text || language !== 'hi_latn' || textStyle !== 'natural_slang') return text;
-  
-  const contractions = [
-    [/\bhai\b/gi, 'h'],
-    [/\bhain\b/gi, 'h'],
-    [/\bnahi\b/gi, 'nhi'],
-    [/\braha\b/gi, 'rha'],
-    [/\brahe\b/gi, 'rhe'],
-    [/\brahi\b/gi, 'rhi'],
-    [/\bkar raha\b/gi, 'kr rha'],
-    [/\bkar rahe\b/gi, 'kr rhe'],
-    [/\bkar rahi\b/gi, 'kr rhi'],
-    [/\bkaro\b/gi, 'kro'],
-    [/\bkarein\b/gi, 'krein'],
-    [/\bkarna\b/gi, 'krna'],
-    [/\bbatao\b/gi, 'btao'],
-    [/\bbataiye\b/gi, 'btaiye'],
-    [/\bbohot\b/gi, 'bhot'],
-    [/\bbahut\b/gi, 'bhot'],
-    [/\btheek\b/gi, 'thik'],
-    [/\bkahan\b/gi, 'kaha'],
-    [/\bwaise\b/gi, 'wse'],
-    [/\byaar\b/gi, 'yr'],
-    [/\bplease\b/gi, 'plz']
-  ];
-
-  let res = text;
-  for (const [pattern, replacement] of contractions) {
-    res = res.replace(pattern, replacement);
-  }
-  return res;
+function applyChatContractions(text) {
+  if (!text) return text;
+  return String(text).replace(/\s+/g, ' ').trim();
 }
 
 /**
@@ -362,8 +333,8 @@ CRITICAL LANGUAGE & TRANSLATION RULES:
 
   const stylePrompt =
     textStyle === 'natural_slang' && language === 'hi_latn'
-      ? 'Texting Style: Anti-AI Human Texting Mix! Use authentic short chat words where appropriate: "h" (for hai/hain), "nhi" (for nahi), "rha/rhe/rhi", "kr rha", "yr", "btao", "plz". Do NOT write like a robotic AI or grammar textbook. Sound 100% like a real human texting their friend or crush.'
-      : 'Texting Style: Clean, well-spaced, proper spelling.';
+      ? 'Texting Style: Relaxed everyday WhatsApp/Instagram Hinglish — write clear, natural words (like "hai", "nahi", "yaar", "batao") with casual rhythm and light emojis when natural. Avoid robotic textbook grammar and avoid overly stripped abbreviations like single-letter "h" or "yr".'
+      : 'Texting Style: Clean, well-spaced, natural modern chat spelling.';
 
   const examplesJson =
     language === 'en'
@@ -398,33 +369,42 @@ CRITICAL LANGUAGE & TRANSLATION RULES:
    ]
 }`;
 
+  const isFirstDm = typeof incomingMessage === 'string' && incomingMessage.trim().startsWith('[FIRST DM]');
+
   const systemInstruction = `
-You are Replyza, an empathetic AI conversation & psychology coach that drafts realistic chat replies AND reads both the other person's psychology and the user's feelings in real time.
+You are Replyza, an empathetic AI conversation & psychology coach that drafts realistic, human-sounding chat messages AND reads both the other person's psychology and the user's feelings in real time.
 
 CRITICAL INSTRUCTIONS:
-1. DEEP CONVERSATION RELEVANCE:
-   - Carefully read the "Incoming message received" and the ongoing "Recent Conversation Context".
-   - Understand the exact scenario (work deadlines, dating/crush, friendship, family, finances, awkward moments). NEVER default to coffee/dinner unless the chat mentions meeting up.
+1. SCENARIO & DEEP CONTEXT ACCURACY:
+   - ${isFirstDm
+      ? 'THIS IS A FIRST DM OPENER! The user has NOT received a message yet — they saw a story/bio/photo/moment or got someone\'s number and want to initiate conversation smoothly. NEVER address the person as "Bhai" unless the user asks for bro-talk. Keep openers effortless, warm, observant, and easy for them to reply to (not creepy or try-hard).'
+      : 'Carefully read the "Incoming message received" and the ongoing "Recent Conversation Context". Reply directly to what they actually said and meant, matching the exact situation (work, crush/dating, friendship, family, conflict, awkward moment).'}
+   - Stay 100% on-topic. NEVER inject random food/city clichés ("momos", "CP", "Marine Drive") or suggest coffee/dinner dates unless the context actually involves meeting up.
+   - Write like a genuinely emotionally intelligent real human on WhatsApp/Instagram — avoid cringe pick-up lines, robotic praise, or lecturing.
 2. USER'S MANDATORY ANSWER BASIS:
    - ${basisRule}
    - ALL 3 replies MUST strictly follow this user-selected Approach Basis!
 3. USER INTENT & ROUGH / BROKEN ENGLISH HANDLING:
-   - If "What I want to convey" (userIntent) is provided, ALL 3 reply options MUST express that exact intent fluently in the chosen language.
-4. LIVE MIND READING & FEELINGS (Samne Wale Ke Mann Me Kya Chal Raha Hai + Aage Kya Kehna Hai):
+   - If "What user wants to convey" (userIntent) is provided, ALL 3 reply options MUST express that exact intent clearly and naturally in the chosen language.
+4. DISTINCT VARIETY ACROSS THE 3 OPTIONS:
+   - Option 1: Short & effortless (1 crisp line, low pressure).
+   - Option 2: Warm & engaging (adds a natural hook or light playful/thoughtful follow-up).
+   - Option 3: Confident / expressive (slightly bolder or deeper, still authentic and respectful).
+5. LIVE MIND READING & FEELINGS (Samne Wale Ke Mann Me Kya Chal Raha Hai + Aage Kya Kehna Hai):
    - User's current feeling: ${feelingContext}.
-   - In "psychologyInsight" (always written in warm, simple Hinglish so Indian users immediately understand):
-     * "moodTag": 2-4 words + 1 emoji summarizing the other person's current mood.
-     * "whatTheyThink": 1-2 short sentences revealing what is going on in the OTHER person's mind (hidden meaning that doesn't immediately hit).
+   - In "psychologyInsight" (always written in warm, simple, clear Hinglish so Indian users immediately understand):
+     * "moodTag": 2-4 words + 1 emoji summarizing the other person's current mood / mindset.
+     * "whatTheyThink": 1-2 short sentences revealing what is going on in the OTHER person's mind (hidden meaning, comfort level, or expectation).
      * "feelingNote": 1 short supportive sentence addressing how the USER is feeling (${feelingContext}).
-     * "suggestedMove": 1 crisp sentence advising the best psychological move.
-     * "whatToSayNext": array of 3 short, specific clickable talking-point ideas (5-10 words each) telling the user what they should say next in this chat.
+     * "suggestedMove": 1 crisp actionable sentence advising the best psychological move right now.
+     * "whatToSayNext": array of 3 short, specific clickable talking-point ideas (5-10 words each) telling the user what they can say next in this chat.
      * "bestPickIndex": 0, 1, or 2 (the strongest psychological pick among the 3 replies).
-5. HINDI MEANING & CONFIDENCE SUBTEXT:
-   - Every reply option MUST have a "meaning" field in simple conversational Hinglish/Hindi explaining what the reply conveys.
-6. Regional Nuance: ${regionalPrompt}
-7. ${languagePrompt}
-8. ${stylePrompt}
-9. Output MUST be a strict valid JSON object ONLY (no markdown fences) matching this structure:
+6. HINDI MEANING & SUBTEXT:
+   - Every reply option MUST have a "meaning" field in simple conversational Hinglish explaining the exact effect/vibe of sending that message.
+7. Regional Nuance: ${regionalPrompt}
+8. ${languagePrompt}
+9. ${stylePrompt}
+10. Output MUST be a strict valid JSON object ONLY (no markdown fences) matching this structure:
    ${examplesJson}
 `;
 
@@ -437,16 +417,29 @@ CRITICAL INSTRUCTIONS:
     historySection = `Recent Conversation Context (Last few messages exchanged):\n${formattedHistory}\n\n`;
   }
 
-  const userPrompt = `
-${historySection}Incoming message received from other person: "${incomingMessage}"
+  const cleanedContext = isFirstDm
+    ? incomingMessage.replace(/^\[FIRST DM\]\s*/i, '').trim()
+    : incomingMessage;
+
+  const userPrompt = isFirstDm
+    ? `
+FIRST DM INITIATION SCENARIO:
+What user noticed / context: "${cleanedContext}"
+Selected Approach Basis: ${tone.toUpperCase()}
+${userIntent ? `What user wants to say / convey: "${userIntent}"` : 'User wants a natural, confident first message that gets a warm reply.'}
+
+Read the psychology of how the other person will receive a first DM here, and craft the 3 best opening messages + mind-reading insight now.
+`
+    : `
+${historySection}Incoming message received from other person: "${cleanedContext}"
 User selected Answer Basis: ${tone.toUpperCase()}
 ${userIntent ? `What user wants to convey: "${userIntent}"` : 'User wants the best natural replies following the selected Answer Basis and the other person psychology.'}
 
 Analyze their psychology and draft the 3 best reply options now.
 `;
 
-  // Multi-model resilience: ultra-fast primary model with preview backup
-  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest'];
+  // High-quality primary model first, fast fallback backups
+  const candidateModels = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
 
   for (const modelName of candidateModels) {
     try {
@@ -458,7 +451,7 @@ Analyze their psychology and draft the 3 best reply options now.
         }
       });
 
-      const result = await withTimeout(model.generateContent(userPrompt), 12000, `Replies:${modelName}`);
+      const result = await withTimeout(model.generateContent(userPrompt), 15000, `Replies:${modelName}`);
       const responseText = result.response.text().trim();
 
       // Clean JSON formatting if enclosed in code blocks
@@ -528,7 +521,7 @@ Return raw JSON only, no markdown formatting.
 
   const userPrompt = `Message to decode: "${incomingMessage.trim()}"`;
 
-  for (const modelName of ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest']) {
+  for (const modelName of ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-flash-latest']) {
     try {
       const model = client.getGenerativeModel({
         model: modelName,
@@ -651,7 +644,7 @@ ${userIntent ? `Additional user intent / note: "${userIntent}"` : ''}
 Extract the last incoming message from the other person and generate the 3 best reply options + live psychology insight.
 `;
 
-  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest'];
+  const candidateModels = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
 
   for (const modelName of candidateModels) {
     try {
@@ -817,7 +810,7 @@ Tone: ${tone}
 Tweak type: ${tweakType}
 `;
 
-  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest'];
+  const candidateModels = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
   for (const modelName of candidateModels) {
     try {
       const model = client.getGenerativeModel({
@@ -1011,7 +1004,7 @@ Requested reply style: ${replyTone}.
 Return the complete JSON Mind Reader report now.
 `;
 
-  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest'];
+  const candidateModels = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
   for (const modelName of candidateModels) {
     try {
       const model = client.getGenerativeModel({
