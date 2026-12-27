@@ -343,7 +343,14 @@ export default function AssistantTool({ onCopied }) {
   }, []);
 
   // Carry any First DM opener or Mind Reader reply seamlessly into ongoing Chat Flow so user can maintain the conversation
-  const handleContinueInChatFromTool = ({ sentText, incomingText = '', tone = null }) => {
+  const handleContinueInChatFromTool = ({
+    sentText,
+    incomingText = '',
+    tone = null,
+    language = null,
+    contextTitle = '',
+    createNewChat = false
+  }) => {
     if (!sentText) return;
     const additions = [];
     if (incomingText && incomingText.trim()) {
@@ -351,9 +358,108 @@ export default function AssistantTool({ onCopied }) {
     }
     additions.push({ sender: 'you', text: sentText.trim() });
 
+    if (createNewChat) {
+      const currentActiveId = activeChatIdRef.current || activeChatId;
+      const baseChats = Array.isArray(chatsRef.current) && chatsRef.current.length > 0 ? chatsRef.current : chats;
+      const newId = 'chat_' + Date.now();
+      const cleanedLabel = contextTitle
+        ? contextTitle.replace(/\s+/g, ' ').trim().slice(0, 18)
+        : '';
+      const newChatName = cleanedLabel
+        ? `First DM: ${cleanedLabel}${contextTitle.trim().length > 18 ? '…' : ''}`
+        : `First DM ${baseChats.length + 1}`;
+      const nextLang = language || outputLang || 'hi_latn';
+
+      const newChat = {
+        id: newId,
+        name: newChatName,
+        tone: '',
+        regionalVibe: 'all_india',
+        language: nextLang,
+        textStyle: 'clean',
+        receivedMessage: '',
+        userIntent: '',
+        inputMode: 'text',
+        screenshotImage: null,
+        screenshotMime: 'image/png',
+        detectedContext: null,
+        conversationHistory: additions,
+        selectedSentReply: sentText.trim(),
+        isContinuingChat: true,
+        nextIncomingMessage: '',
+        nextUserIntent: '',
+        smartReplies: [],
+        psychologyInsight: null,
+        hasGenerated: false
+      };
+
+      const updatedChats = [
+        ...baseChats.map(c => c.id === currentActiveId ? {
+          ...c,
+          receivedMessage,
+          userIntent,
+          language: outputLang,
+          regionalVibe,
+          textStyle,
+          tone: replyVibe,
+          hasGenerated,
+          smartReplies,
+          psychologyInsight,
+          conversationHistory,
+          selectedSentReply,
+          isContinuingChat,
+          nextIncomingMessage,
+          nextUserIntent,
+          inputMode,
+          screenshotImage,
+          screenshotMime,
+          detectedContext
+        } : c),
+        newChat
+      ];
+
+      updateChatsState(updatedChats, newId);
+      setActiveChatId(newId);
+      setReceivedMessage('');
+      setUserIntent('');
+      setOutputLang(nextLang);
+      setRegionalVibe('all_india');
+      setTextStyle('clean');
+      setReplyVibe('');
+      setBasisError(false);
+      setHasGenerated(false);
+      setSmartReplies([]);
+      setPsychologyInsight(null);
+      setConversationHistory(additions);
+      setSelectedSentReply(sentText.trim());
+      setIsContinuingChat(true);
+      setNextIncomingMessage('');
+      setNextUserIntent('');
+      setInputMode('text');
+      setScreenshotImage(null);
+      setDetectedContext(null);
+      setDecodedExplanation(null);
+      setEditingChatId(null);
+      setShowChatsBar(true);
+      setFeatureMode('chat');
+
+      if (workspaceReadyRef.current && !privateModeRef.current) {
+        saveWorkspaceChatsApi({ activeChatId: newId, chats: updatedChats });
+      }
+
+      if (onCopied) {
+        onCopied(`Nayi "${newChatName}" chat ban gayi! Ab unka reply aane par yahan paste karein 💬`);
+      }
+
+      const toolEl = document.getElementById('assistant-tool');
+      if (toolEl) {
+        toolEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
+    }
+
     const baseHistory = Array.isArray(conversationHistory) ? conversationHistory : [];
     const newHistory = [...baseHistory, ...additions];
-    const nextTone = tone || replyVibe;
 
     setReplyVibe('');
     setBasisError(false);

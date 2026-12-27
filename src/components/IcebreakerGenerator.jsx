@@ -330,8 +330,15 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, pr
                   <button
                     type="button"
                     className="reply-sent-continue-btn"
-                    onClick={() => onContinueInChat({ sentText: item.text, incomingText: '', tone })}
-                    title="Send kiya? Ab chat maintain karein"
+                    onClick={() => onContinueInChat({
+                      sentText: item.text,
+                      incomingText: '',
+                      tone,
+                      language,
+                      contextTitle: whatYouSaw.trim(),
+                      createNewChat: true
+                    })}
+                    title="Send kiya? Nayi chat thread me maintain karein"
                   >
                     <span>Maintain Chat ➔</span>
                   </button>
