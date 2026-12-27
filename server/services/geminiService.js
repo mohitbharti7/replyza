@@ -281,11 +281,26 @@ function generateFallbackReplies({ incomingMessage = '', userIntent = '', tone =
     psychologyInsight: {
       moodTag: tone === 'roast' ? 'Bold / Guarded 🔥' : tone === 'professional' ? 'Direct & Formal 💼' : 'Open / Conversational 💬',
       whatTheyThink: 'Samne wala aapka clear reaction aur vibe dekhna chahta hai.',
+      feelingNote: 'Aapka calm aur confident rehna is conversation me sabse best kaam karega.',
       suggestedMove: 'Apne select kiye hue base par crisp aur confident reply dein.',
+      whatToSayNext: [
+        'Seedha aur clear response do bina over-explain kiye',
+        'Thoda light aur confident vibe rakho',
+        'Agla step unpe chhod do ya clarity maango'
+      ],
       bestPickIndex: 0
     }
   };
 }
+
+const USER_FEELING_MAP = {
+  confused: 'Confused / unsure about mixed signals',
+  hurt: 'Hurt / feeling ignored or under-valued',
+  nervous: 'Nervous / overthinking what to say',
+  excited: 'Interested & excited — wants to keep the spark alive',
+  boundary: 'Wants a calm, respectful boundary',
+  chill: 'Relaxed & balanced — wants a smart read'
+};
 
 function getApproachBasisRule(tone) {
   const t = (tone || 'feeling').toLowerCase();
@@ -317,7 +332,8 @@ export async function generateRepliesWithGemini({
   tone = 'feeling',
   regionalVibe = 'delhi',
   language = 'hi_latn',
-  textStyle = 'natural_slang'
+  textStyle = 'natural_slang',
+  userFeeling = 'chill'
 }) {
   const client = getGeminiClient();
 
@@ -326,6 +342,7 @@ export async function generateRepliesWithGemini({
     return generateFallbackReplies({ incomingMessage, userIntent, tone, regionalVibe, language, textStyle });
   }
 
+  const feelingContext = USER_FEELING_MAP[userFeeling] || USER_FEELING_MAP.chill;
   const basisRule = getApproachBasisRule(tone);
   const regionalPrompt = language === 'en'
     ? (REGIONAL_GUIDELINES_EN[regionalVibe] || REGIONAL_GUIDELINES_EN.all_india)
@@ -354,7 +371,9 @@ CRITICAL LANGUAGE & TRANSLATION RULES:
   "psychologyInsight": {
     "moodTag": "Direct & Time-Focused 💼",
     "whatTheyThink": "Wo quick confirmation aur reliability chahte hain, zyada detail me nahi jaana chahte.",
+    "feelingNote": "Relax raho — ye sirf ek simple update maang rahe hain, personal tension wali koi baat nahi.",
     "suggestedMove": "Seedha exact time bata kar unhe reassure karo — Option 1 best rahega.",
+    "whatToSayNext": ["Exact time confirm kar do", "Progress short me bata do", "Next milestone puch lo"],
     "bestPickIndex": 0
   },
   "replies": [
@@ -367,7 +386,9 @@ CRITICAL LANGUAGE & TRANSLATION RULES:
   "psychologyInsight": {
     "moodTag": "Direct & Time-Focused 💼",
     "whatTheyThink": "Wo quick confirmation chahte hain taaki kaam aage badh sake.",
+    "feelingNote": "Bilkul chill raho — bas clear time batana kaafi hai.",
     "suggestedMove": "Clear time confirm kar do — Option 1 sabse solid rahega.",
+    "whatToSayNext": ["Exact time confirm kar do", "Short progress update de do", "Next step puch lo"],
     "bestPickIndex": 0
   },
   "replies": [
@@ -378,7 +399,7 @@ CRITICAL LANGUAGE & TRANSLATION RULES:
 }`;
 
   const systemInstruction = `
-You are Replyza, an empathetic AI conversation & psychology coach that drafts realistic chat replies AND reads the other person's psychology in real time.
+You are Replyza, an empathetic AI conversation & psychology coach that drafts realistic chat replies AND reads both the other person's psychology and the user's feelings in real time.
 
 CRITICAL INSTRUCTIONS:
 1. DEEP CONVERSATION RELEVANCE:
@@ -389,8 +410,15 @@ CRITICAL INSTRUCTIONS:
    - ALL 3 replies MUST strictly follow this user-selected Approach Basis!
 3. USER INTENT & ROUGH / BROKEN ENGLISH HANDLING:
    - If "What I want to convey" (userIntent) is provided, ALL 3 reply options MUST express that exact intent fluently in the chosen language.
-4. LIVE PSYCHOLOGY INSIGHT (Samne Wale Ki Psychology):
-   - Analyze what the OTHER PERSON is thinking/feeling behind their message ("whatTheyThink" in simple Hinglish/Hindi, 1-2 short sentences) + short "moodTag" + actionable "suggestedMove" advising the user which reply angle works best + "bestPickIndex" (0, 1, or 2 — the strongest psychological pick among the 3 replies).
+4. LIVE MIND READING & FEELINGS (Samne Wale Ke Mann Me Kya Chal Raha Hai + Aage Kya Kehna Hai):
+   - User's current feeling: ${feelingContext}.
+   - In "psychologyInsight" (always written in warm, simple Hinglish so Indian users immediately understand):
+     * "moodTag": 2-4 words + 1 emoji summarizing the other person's current mood.
+     * "whatTheyThink": 1-2 short sentences revealing what is going on in the OTHER person's mind (hidden meaning that doesn't immediately hit).
+     * "feelingNote": 1 short supportive sentence addressing how the USER is feeling (${feelingContext}).
+     * "suggestedMove": 1 crisp sentence advising the best psychological move.
+     * "whatToSayNext": array of 3 short, specific clickable talking-point ideas (5-10 words each) telling the user what they should say next in this chat.
+     * "bestPickIndex": 0, 1, or 2 (the strongest psychological pick among the 3 replies).
 5. HINDI MEANING & CONFIDENCE SUBTEXT:
    - Every reply option MUST have a "meaning" field in simple conversational Hinglish/Hindi explaining what the reply conveys.
 6. Regional Nuance: ${regionalPrompt}
@@ -455,7 +483,9 @@ Analyze their psychology and draft the 3 best reply options now.
             ? {
                 moodTag: rawInsight.moodTag || 'Live Read 🧠',
                 whatTheyThink: rawInsight.whatTheyThink,
+                feelingNote: rawInsight.feelingNote || '',
                 suggestedMove: rawInsight.suggestedMove || '',
+                whatToSayNext: Array.isArray(rawInsight.whatToSayNext) ? rawInsight.whatToSayNext.slice(0, 3).map(String) : [],
                 bestPickIndex
               }
             : null
@@ -533,7 +563,8 @@ export async function generateRepliesFromScreenshot({
   tone = 'flirty',
   regionalVibe = 'delhi',
   language = 'hi_latn',
-  textStyle = 'natural_slang'
+  textStyle = 'natural_slang',
+  userFeeling = 'chill'
 }) {
   const client = getGeminiClient();
 
@@ -591,7 +622,7 @@ CRITICAL INSTRUCTIONS:
    - ${languagePrompt}
    - ${stylePrompt}
    ${userIntent ? `- User wants to convey/express: "${userIntent}"` : ''}
-3. Also provide a short "psychologyInsight" reading what the other person is thinking and advising the best move.
+3. Also provide a short "psychologyInsight" reading what the other person is thinking, validating the user's feeling (${USER_FEELING_MAP[userFeeling] || USER_FEELING_MAP.chill}), and suggesting 3 "whatToSayNext" ideas.
 4. The output MUST be a strict valid JSON object in this format:
    {
      "detectedSender": "Name or 'Them'",
@@ -600,7 +631,9 @@ CRITICAL INSTRUCTIONS:
      "psychologyInsight": {
        "moodTag": "Short 2-4 word mood + 1 emoji",
        "whatTheyThink": "1-2 short sentences in simple Hinglish about their mindset",
+       "feelingNote": "1 short reassuring line in Hinglish matching user feeling",
        "suggestedMove": "1 concise sentence advising best reply move",
+       "whatToSayNext": ["Short idea 1", "Short idea 2", "Short idea 3"],
        "bestPickIndex": 0
      },
      "replies": [
@@ -659,7 +692,11 @@ Extract the last incoming message from the other person and generate the 3 best 
             ? {
                 moodTag: parsed.psychologyInsight.moodTag || 'Live Read 🧠',
                 whatTheyThink: parsed.psychologyInsight.whatTheyThink,
+                feelingNote: parsed.psychologyInsight.feelingNote || '',
                 suggestedMove: parsed.psychologyInsight.suggestedMove || '',
+                whatToSayNext: Array.isArray(parsed.psychologyInsight.whatToSayNext)
+                  ? parsed.psychologyInsight.whatToSayNext.slice(0, 3).map(String)
+                  : [],
                 bestPickIndex
               }
             : null,

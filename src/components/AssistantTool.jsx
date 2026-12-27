@@ -35,7 +35,6 @@ import {
   EyeOff
 } from 'lucide-react';
 import IcebreakerGenerator from './IcebreakerGenerator';
-import PsychologyAnalyzer from './PsychologyAnalyzer';
 import VoiceMicButton from './VoiceMicButton';
 import StoryCardModal from './StoryCardModal';
 import {
@@ -54,11 +53,21 @@ import {
   deleteSavedReplyApi,
   explainIncomingMessageApi,
   tweakReplyApi,
+  analyzePsychologyApi,
   fetchWorkspaceApi,
   saveWorkspaceChatsApi,
   clearWorkspaceApi
 } from '../services/apiService';
 import { useAuth } from '../context/AuthContext';
+
+const INLINE_USER_FEELINGS = [
+  { id: 'chill', label: '😎 Chill' },
+  { id: 'confused', label: '😵 Confused' },
+  { id: 'hurt', label: '😔 Hurt / Ignored' },
+  { id: 'nervous', label: '😬 Nervous' },
+  { id: 'excited', label: '💖 Excited' },
+  { id: 'boundary', label: '🛡️ Boundary' }
+];
 
 const DEFAULT_CHATS = [
   {
@@ -201,6 +210,8 @@ export default function AssistantTool({ onCopied }) {
   const [regionalVibe, setRegionalVibe] = useState(activeChat.regionalVibe || 'delhi');
   const [textStyle, setTextStyle] = useState(activeChat.textStyle || 'natural_slang');
   const [replyVibe, setReplyVibe] = useState(activeChat.tone || '');
+  const [userFeeling, setUserFeeling] = useState('chill');
+  const [isReadingMind, setIsReadingMind] = useState(false);
   const [basisError, setBasisError] = useState(false);
 
   // Generation & Results state
@@ -247,26 +258,23 @@ export default function AssistantTool({ onCopied }) {
   const privateModeRef = useRef(false);
   const [clearingHistory, setClearingHistory] = useState(false);
 
-  // Top Feature Mode Switcher: 3 focused conversation stages ('chat' | 'opener' | 'psychology')
+  // Top Feature Mode Switcher: 2 focused tabs ('chat' | 'opener') — Mind Reading lives inline below chatbox
   const [featureMode, setFeatureMode] = useState(() => {
     try {
       if (typeof window !== 'undefined' && window.location.hash === '#opener') return 'opener';
-      if (typeof window !== 'undefined' && window.location.hash === '#psychology') return 'psychology';
     } catch (e) { /* ignore */ }
     return 'chat';
   });
 
-  // Listen to hash changes in URL (#kalesh, #opener, #psychology, #chat)
+  // Listen to hash changes in URL (#kalesh, #opener, #chat)
   useEffect(() => {
     const handleHash = () => {
       if (window.location.hash === '#kalesh') {
         setFeatureMode('chat');
-        setReplyVibe('kalesh');
+        setReplyVibe('roast');
       } else if (window.location.hash === '#opener') {
         setFeatureMode('opener');
-      } else if (window.location.hash === '#psychology') {
-        setFeatureMode('psychology');
-      } else if (window.location.hash === '#chat') {
+      } else if (window.location.hash === '#chat' || window.location.hash === '#psychology') {
         setFeatureMode('chat');
       }
     };
@@ -848,7 +856,8 @@ export default function AssistantTool({ onCopied }) {
         tone: replyVibe,
         regionalVibe,
         language: outputLang,
-        textStyle
+        textStyle,
+        userFeeling
       });
 
       const detectedCtx = {
@@ -908,7 +917,8 @@ export default function AssistantTool({ onCopied }) {
         platform: 'whatsapp',
         language: overrides.language || outputLang,
         regionalVibe: overrides.regionalVibe || regionalVibe,
-        textStyle: overrides.textStyle || textStyle
+        textStyle: overrides.textStyle || textStyle,
+        userFeeling
       });
       setSmartReplies(replies);
       if (replies?.psychologyInsight) {
@@ -1034,7 +1044,8 @@ export default function AssistantTool({ onCopied }) {
         platform: 'whatsapp',
         language: lang,
         regionalVibe,
-        textStyle
+        textStyle,
+        userFeeling
       });
 
       const nextInsight = replies?.psychologyInsight || null;
@@ -1137,7 +1148,8 @@ export default function AssistantTool({ onCopied }) {
         platform: 'whatsapp',
         language: lang,
         regionalVibe,
-        textStyle
+        textStyle,
+        userFeeling
       });
 
       const nextInsight = replies?.psychologyInsight || null;
@@ -1167,6 +1179,71 @@ export default function AssistantTool({ onCopied }) {
       }
     } finally {
       setIsGenerating(false);
+    }
+  };
+
+  // Inline Mind Reading scan right below the chatbox (reads what's in their mind + what to say next)
+  const handleQuickMindRead = async (overrideFeeling = null) => {
+    const activeFeeling = overrideFeeling || userFeeling;
+    const historyLines = Array.isArray(conversationHistory)
+      ? conversationHistory.slice(-6).map(m => `${m.sender === 'them' ? 'Them' : 'Me'}: ${m.text}`).join('\n')
+      : '';
+    const latestMsg = isContinuingChat ? nextIncomingMessage.trim() : receivedMessage.trim();
+    const combinedText = [historyLines, latestMsg ? `Them (Latest): ${latestMsg}` : ''].filter(Boolean).join('\n').trim();
+
+    if (!combinedText && !(inputMode === 'screenshot' && screenshotImage)) {
+      if (onCopied) onCopied('Pehle samne wale ka message paste karein ya screenshot daalein 🧠');
+      return;
+    }
+
+    const relGuess = activeChat?.id?.includes('work') ? 'work' : activeChat?.id?.includes('friend') ? 'friend' : 'crush';
+    setIsReadingMind(true);
+    try {
+      const data = await analyzePsychologyApi({
+        messagesText: combinedText,
+        imageBase64: inputMode === 'screenshot' && screenshotImage ? screenshotImage : '',
+        mimeType: screenshotMime,
+        relationship: relGuess,
+        language: outputLang,
+        replyTone: replyVibe || 'auto',
+        userIntent: (isContinuingChat ? nextUserIntent : userIntent).trim(),
+        userFeeling: activeFeeling
+      });
+
+      const compactInsight = {
+        moodTag: data.mindsetTag || 'Live Read 🧠',
+        whatTheyThink: data.hiddenIntent || '',
+        feelingNote: data.feelingAdvice || '',
+        suggestedMove: data.bestMove || '',
+        whatToSayNext: Array.isArray(data.whatToSayIdeas) ? data.whatToSayIdeas.slice(0, 3) : [],
+        bestPickIndex: 0
+      };
+      setPsychologyInsight(compactInsight);
+      syncCurrentChatState({ psychologyInsight: compactInsight });
+      refreshCreditsFromBackend?.();
+    } catch (err) {
+      if (err?.limitReached) openLimitModal?.();
+      if (onCopied) onCopied(err.message || 'Mind scan could not complete right now.');
+    } finally {
+      setIsReadingMind(false);
+    }
+  };
+
+  const handleUseWhatToSayIdea = (ideaText) => {
+    if (isContinuingChat) {
+      setNextUserIntent(ideaText);
+      if (replyVibe && (nextIncomingMessage.trim() || ideaText)) {
+        handleGenerateNextTurn(0, ideaText);
+      } else if (onCopied) {
+        onCopied('Idea added! Ab answer basis chun kar Generate dabayein ✨');
+      }
+    } else {
+      setUserIntent(ideaText);
+      if (replyVibe && (receivedMessage.trim() || ideaText)) {
+        handleGenerate(0, ideaText);
+      } else if (onCopied) {
+        onCopied('Idea added! Ab answer basis chun kar Generate dabayein ✨');
+      }
     }
   };
 
@@ -1304,7 +1381,7 @@ export default function AssistantTool({ onCopied }) {
   return (
     <div className="simple-tool-container" id="assistant-tool">
       {/* =========================================================
-          TOP FEATURE MODE SWITCHER: 3 Clean Conversation Stages
+          TOP FEATURE MODE SWITCHER: 2 Clean Tabs (Mind Reading lives inline below chatbox)
           ========================================================= */}
       <div className="feature-mode-switcher-bar" style={{
         display: 'flex',
@@ -1374,46 +1451,12 @@ export default function AssistantTool({ onCopied }) {
             fontWeight: 800
           }}>Number / ID</span>
         </button>
-
-        <button
-          type="button"
-          onClick={() => setFeatureMode('psychology')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '10px 18px',
-            borderRadius: '12px',
-            border: 'none',
-            background: featureMode === 'psychology'
-              ? 'linear-gradient(135deg, #06B6D4 0%, #6366F1 100%)'
-              : 'transparent',
-            color: featureMode === 'psychology' ? '#FFFFFF' : '#94A3B8',
-            fontWeight: 700,
-            fontSize: '0.88rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            boxShadow: featureMode === 'psychology' ? '0 4px 14px rgba(6, 182, 212, 0.4)' : 'none'
-          }}
-        >
-          <Brain size={16} />
-          <span>🧠 Mind Reader & Feelings</span>
-        </button>
       </div>
 
       {/* Focused Stage View */}
       {featureMode === 'opener' ? (
         <div style={{ marginTop: '10px', maxWidth: '880px', marginInline: 'auto' }}>
           <IcebreakerGenerator
-            triggerToast={onCopied}
-            onOpenStoryCard={setStoryCardData}
-            onContinueInChat={handleContinueInChatFromTool}
-            privateMode={privateMode}
-          />
-        </div>
-      ) : featureMode === 'psychology' ? (
-        <div style={{ marginTop: '10px' }}>
-          <PsychologyAnalyzer
             triggerToast={onCopied}
             onOpenStoryCard={setStoryCardData}
             onContinueInChat={handleContinueInChatFromTool}
@@ -2844,49 +2887,143 @@ export default function AssistantTool({ onCopied }) {
           )}
 
           {/* =========================================================
+              INLINE MIND READING, FEELINGS & WHAT TO SAY NEXT (Right below chatbox)
+              ========================================================= */}
+          <div style={{
+            marginTop: '14px',
+            padding: '13px 15px',
+            borderRadius: '14px',
+            background: 'linear-gradient(135deg, rgba(6, 182, 212, 0.1) 0%, rgba(99, 102, 241, 0.12) 100%)',
+            border: '1px solid rgba(56, 189, 248, 0.32)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+                <Brain size={16} color="#38BDF8" />
+                <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#E0F2FE' }}>
+                  🧠 Mind Reading &amp; Aapki Feeling
+                </span>
+                {psychologyInsight?.moodTag && (
+                  <span style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: '9999px',
+                    background: 'rgba(15, 23, 42, 0.8)',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    color: '#7DD3FC'
+                  }}>
+                    {psychologyInsight.moodTag}
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={isReadingMind}
+                onClick={() => handleQuickMindRead()}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '5px 11px',
+                  borderRadius: '9999px',
+                  border: '1px solid rgba(56, 189, 248, 0.48)',
+                  background: 'rgba(6, 182, 212, 0.18)',
+                  color: '#E0F2FE',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: isReadingMind ? 'wait' : 'pointer'
+                }}
+                title="Unke mann me kya chal raha hai aur aage kya kehna chahiye check karein"
+              >
+                <Sparkles size={12} color="#38BDF8" />
+                <span>{isReadingMind ? 'Reading Mind...' : '🔍 Read Their Mind'}</span>
+              </button>
+            </div>
+
+            {/* Compact Feeling Selector */}
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '5px', marginTop: '8px' }}>
+              <span style={{ fontSize: '0.73rem', color: '#94A3B8', fontWeight: 600, marginRight: '2px' }}>
+                Aapki feeling:
+              </span>
+              {INLINE_USER_FEELINGS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setUserFeeling(f.id)}
+                  style={{
+                    padding: '3px 9px',
+                    borderRadius: '9999px',
+                    border: userFeeling === f.id ? '1px solid #FBBF24' : '1px solid rgba(148, 163, 184, 0.2)',
+                    background: userFeeling === f.id ? 'rgba(245, 158, 11, 0.2)' : 'rgba(15, 23, 42, 0.55)',
+                    color: userFeeling === f.id ? '#FEF3C7' : '#CBD5E1',
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Mind Reading Output: What's in their mind + Feeling guidance + What to say next */}
+            {psychologyInsight ? (
+              <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                <div style={{ fontSize: '0.84rem', color: '#F1F5F9', lineHeight: 1.5 }}>
+                  <strong style={{ color: '#7DD3FC' }}>🧠 Unke mann me kya chal raha hai: </strong>
+                  <span>{psychologyInsight.whatTheyThink}</span>
+                </div>
+
+                {(psychologyInsight.feelingNote || psychologyInsight.suggestedMove) && (
+                  <div style={{ fontSize: '0.81rem', color: '#FEF3C7', lineHeight: 1.45 }}>
+                    <strong style={{ color: '#FBBF24' }}>💛 Aapki Feeling &amp; Move: </strong>
+                    <span>{psychologyInsight.feelingNote || psychologyInsight.suggestedMove}</span>
+                  </div>
+                )}
+
+                {Array.isArray(psychologyInsight.whatToSayNext) && psychologyInsight.whatToSayNext.length > 0 && (
+                  <div style={{ marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6EE7B7', marginBottom: '5px' }}>
+                      💬 Aage tum ko ab kya kehna hai? <span style={{ fontWeight: 400, color: '#94A3B8' }}>(Click karke reply me use karein)</span>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {psychologyInsight.whatToSayNext.map((idea, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => handleUseWhatToSayIdea(idea)}
+                          style={{
+                            textAlign: 'left',
+                            padding: '5px 10px',
+                            borderRadius: '8px',
+                            border: '1px solid rgba(16, 185, 129, 0.35)',
+                            background: 'rgba(16, 185, 129, 0.12)',
+                            color: '#D1FAE5',
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          💡 {idea}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div style={{ marginTop: '8px', fontSize: '0.76rem', color: '#94A3B8', lineHeight: 1.4 }}>
+                Upar message daal kar <strong>🔍 Read Their Mind</strong> dabayein ya seedha reply generate karein — yahin neeche dikhega ki samne wale ke mann me kya chal raha hai aur aage kya kehna chahiye.
+              </div>
+            )}
+          </div>
+
+          {/* =========================================================
               SMART REPLIES RESULTS LIST (Only shown after Generate)
               ========================================================= */}
           {hasGenerated && smartReplies && smartReplies.length > 0 && (
             <div className="simple-results-section">
-              {/* 🧠 Live Psychology Coach Insight Box */}
-              {psychologyInsight && (
-                <div style={{
-                  marginBottom: '14px',
-                  padding: '13px 15px',
-                  borderRadius: '14px',
-                  background: 'linear-gradient(135deg, rgba(6, 182, 212, 0.14) 0%, rgba(99, 102, 241, 0.14) 100%)',
-                  border: '1px solid rgba(56, 189, 248, 0.38)'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#7DD3FC', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Brain size={15} color="#38BDF8" />
-                      <span>🧠 Live Psychology Coach (Unka Mindset)</span>
-                    </span>
-                    {psychologyInsight.moodTag && (
-                      <span style={{
-                        fontSize: '0.74rem',
-                        fontWeight: 700,
-                        padding: '2px 9px',
-                        borderRadius: '9999px',
-                        background: 'rgba(15, 23, 42, 0.78)',
-                        border: '1px solid rgba(56, 189, 248, 0.45)',
-                        color: '#E0F2FE'
-                      }}>
-                        {psychologyInsight.moodTag}
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: '0.84rem', color: '#F1F5F9', lineHeight: 1.5, marginBottom: psychologyInsight.suggestedMove ? '6px' : 0 }}>
-                    {psychologyInsight.whatTheyThink}
-                  </div>
-                  {psychologyInsight.suggestedMove && (
-                    <div style={{ fontSize: '0.82rem', color: '#A7F3D0', lineHeight: 1.45 }}>
-                      <strong style={{ color: '#34D399' }}>🎯 AI Suggests: </strong>
-                      {psychologyInsight.suggestedMove}
-                    </div>
-                  )}
-                </div>
-              )}
 
               <div className="simple-results-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

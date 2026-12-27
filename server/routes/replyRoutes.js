@@ -34,7 +34,8 @@ router.post('/generate', aiGenerationLimiter, optionalAuth, dailyIpAiLimiter, as
       tone = 'flirty',
       regionalVibe = 'delhi',
       language = 'hi_latn',
-      textStyle = 'natural_slang'
+      textStyle = 'natural_slang',
+      userFeeling = 'chill'
     } = req.body || {};
 
     if (typeof incomingMessage !== 'string' || !incomingMessage.trim()) {
@@ -90,6 +91,7 @@ router.post('/generate', aiGenerationLimiter, optionalAuth, dailyIpAiLimiter, as
     const cleanVibe = safeStr(regionalVibe, 'delhi', 30);
     const cleanLang = safeStr(language, 'hi_latn', 20);
     const cleanStyle = safeStr(textStyle, 'natural_slang', 30);
+    const cleanFeeling = typeof userFeeling === 'string' && ALLOWED_USER_FEELINGS.has(userFeeling) ? userFeeling : 'chill';
 
     const { replies, psychologyInsight } = await generateRepliesWithGemini({
       incomingMessage: incomingMessage.trim(),
@@ -98,7 +100,8 @@ router.post('/generate', aiGenerationLimiter, optionalAuth, dailyIpAiLimiter, as
       tone: cleanTone,
       regionalVibe: cleanVibe,
       language: cleanLang,
-      textStyle: cleanStyle
+      textStyle: cleanStyle,
+      userFeeling: cleanFeeling
     });
 
     return res.json({
@@ -141,7 +144,8 @@ router.post('/generate-from-screenshot', aiGenerationLimiter, optionalAuth, dail
       tone = 'flirty',
       regionalVibe = 'delhi',
       language = 'hi_latn',
-      textStyle = 'natural_slang'
+      textStyle = 'natural_slang',
+      userFeeling = 'chill'
     } = req.body || {};
 
     if (typeof imageBase64 !== 'string' || !imageBase64.trim()) {
@@ -191,6 +195,7 @@ router.post('/generate-from-screenshot', aiGenerationLimiter, optionalAuth, dail
     const cleanVibe = safeStr(regionalVibe, 'delhi', 30);
     const cleanLang = safeStr(language, 'hi_latn', 20);
     const cleanStyle = safeStr(textStyle, 'natural_slang', 30);
+    const cleanFeeling = typeof userFeeling === 'string' && ALLOWED_USER_FEELINGS.has(userFeeling) ? userFeeling : 'chill';
 
     const result = await generateRepliesFromScreenshot({
       imageBase64: imageBase64.trim(),
@@ -199,7 +204,8 @@ router.post('/generate-from-screenshot', aiGenerationLimiter, optionalAuth, dail
       tone: cleanTone,
       regionalVibe: cleanVibe,
       language: cleanLang,
-      textStyle: cleanStyle
+      textStyle: cleanStyle,
+      userFeeling: cleanFeeling
     });
 
     return res.json({

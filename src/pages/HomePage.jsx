@@ -69,9 +69,9 @@ export default function HomePage({ triggerToast }) {
           </div>
           <div className="step-card">
             <div className="step-number">02</div>
-            <h3 className="card-title">🧠 Read Psychology &amp; Feeling</h3>
+            <h3 className="card-title">🧠 Inline Mind Reading &amp; Feeling</h3>
             <p className="card-text">
-              Unke words ka hidden matlab samjhein aur apni feeling ke hisab se sahi move choose karein.
+              Chatbox ke bilkul neeche dekhein ki unke mann me kya chal raha hai aur aage kya kehna chahiye.
             </p>
           </div>
           <div className="step-card">

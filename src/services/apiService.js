@@ -249,7 +249,8 @@ export async function fetchSmartReplies({
   regionalVibe = 'delhi',
   language = 'hi_latn',
   textStyle = 'natural_slang',
-  platform = 'whatsapp'
+  platform = 'whatsapp',
+  userFeeling = 'chill'
 }) {
   if (!incomingMessage || !incomingMessage.trim()) {
     return [];
@@ -275,7 +276,8 @@ export async function fetchSmartReplies({
         tone,
         regionalVibe,
         language,
-        textStyle
+        textStyle,
+        userFeeling
       }),
       signal: controller.signal
     });
@@ -334,7 +336,8 @@ export async function fetchRepliesFromScreenshot({
   tone = 'flirty',
   regionalVibe = 'delhi',
   language = 'hi_latn',
-  textStyle = 'natural_slang'
+  textStyle = 'natural_slang',
+  userFeeling = 'chill'
 }) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 38000); // 38s timeout for Render wakeup + vision
@@ -349,7 +352,8 @@ export async function fetchRepliesFromScreenshot({
       tone,
       regionalVibe,
       language,
-      textStyle
+      textStyle,
+      userFeeling
     }),
     signal: controller.signal
   });
@@ -431,7 +435,8 @@ export async function tweakReplyApi({
         tone,
         regionalVibe,
         language,
-        textStyle
+        textStyle,
+        userFeeling
       }),
       signal: controller.signal
     });

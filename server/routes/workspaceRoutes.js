@@ -53,7 +53,11 @@ function sanitizeChats(chats) {
         ? {
             moodTag: safeStr(c.psychologyInsight.moodTag, '', 80),
             whatTheyThink: safeStr(c.psychologyInsight.whatTheyThink, '', 500),
+            feelingNote: safeStr(c.psychologyInsight.feelingNote, '', 500),
             suggestedMove: safeStr(c.psychologyInsight.suggestedMove, '', 400),
+            whatToSayNext: Array.isArray(c.psychologyInsight.whatToSayNext)
+              ? c.psychologyInsight.whatToSayNext.slice(0, 3).map(s => safeStr(s, '', 160))
+              : [],
             bestPickIndex: Number.isInteger(c.psychologyInsight.bestPickIndex) ? c.psychologyInsight.bestPickIndex : 0
           }
         : null,
