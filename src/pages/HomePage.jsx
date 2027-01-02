@@ -16,7 +16,7 @@ export default function HomePage({ triggerToast }) {
   const faqs = [
     {
       q: 'What language will my replies be in if I write in Hinglish or Hindi?',
-      a: 'Replyza detects the language of your input and automatically drafts replies to match. You can also explicitly select Pure English, Hinglish, or Hindi from the sidebar anytime with a single tap.'
+      a: 'Replyza supports Hinglish, Pure English, and Hindi. You can switch your output language anytime with one tap right above the generate button.'
     },
     {
       q: 'Is Replyza free to use?',

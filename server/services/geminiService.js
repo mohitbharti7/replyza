@@ -251,6 +251,9 @@ function generateFallbackReplies({ incomingMessage = '', userIntent = '', tone =
     replies: mappedReplies,
     psychologyInsight: {
       moodTag: tone === 'roast' ? 'Bold / Guarded 🔥' : tone === 'professional' ? 'Direct & Formal 💼' : 'Open / Conversational 💬',
+      interestScore: tone === 'roast' ? 42 : tone === 'professional' ? 68 : 65,
+      effortBalance: 'Balanced Effort',
+      signalFlag: tone === 'roast' ? 'Watch-out: Mixed / tense vibe — boundary zaroori hai' : 'Positive: Clear & respectful conversation flow',
       whatTheyThink: 'Samne wala aapka clear reaction aur vibe dekhna chahta hai.',
       feelingNote: 'Aapka calm aur confident rehna is conversation me sabse best kaam karega.',
       suggestedMove: 'Apne select kiye hue base par crisp aur confident reply dein.',
@@ -259,6 +262,9 @@ function generateFallbackReplies({ incomingMessage = '', userIntent = '', tone =
         'Thoda light aur confident vibe rakho',
         'Agla step unpe chhod do ya clarity maango'
       ],
+      avoidMistake: 'Pehle message me sirf "Hi/Hey" ya over-explain karne se bachein.',
+      planBNextStep: 'Agar sirf "Hi" ya "Thanks" aaye, toh unki story ya shared connection par ek chhota open question puchhein.',
+      vibeBadge: 'Natural & Low-Pressure ✨',
       bestPickIndex: 0
     }
   };
@@ -267,9 +273,12 @@ function generateFallbackReplies({ incomingMessage = '', userIntent = '', tone =
 const USER_FEELING_MAP = {
   confused: 'Confused / unsure about mixed signals',
   hurt: 'Hurt / feeling ignored or under-valued',
-  nervous: 'Nervous / overthinking what to say',
+  nervous: 'Nervous / hesitant — scared of seeming awkward, creepy, or ignored',
+  awkward: 'Awkward ("Itne time baad / pehli baar kaise bolu?") — needs a smart natural icebreaker reason',
+  crush: 'Secretly likes them / wants to make a classy, charming first impression without simping',
   excited: 'Interested & excited — wants to keep the spark alive',
   boundary: 'Wants a calm, respectful boundary',
+  confident: 'Confident & direct — wants a crisp, self-assured message',
   chill: 'Relaxed & balanced — wants a smart read'
 };
 
@@ -341,10 +350,16 @@ CRITICAL LANGUAGE & TRANSLATION RULES:
       ? `{
   "psychologyInsight": {
     "moodTag": "Direct & Time-Focused 💼",
+    "interestScore": 72,
+    "effortBalance": "Balanced Effort",
+    "signalFlag": "Green Flag: Clear timeline ask — genuine coordination",
     "whatTheyThink": "Wo quick confirmation aur reliability chahte hain, zyada detail me nahi jaana chahte.",
     "feelingNote": "Relax raho — ye sirf ek simple update maang rahe hain, personal tension wali koi baat nahi.",
     "suggestedMove": "Seedha exact time bata kar unhe reassure karo — Option 1 best rahega.",
     "whatToSayNext": ["Exact time confirm kar do", "Progress short me bata do", "Next milestone puch lo"],
+    "vibeBadge": "Natural & Confident ✨",
+    "avoidMistake": "Over-apologize ya lamba excuse mat likhna.",
+    "planBNextStep": "Agar wo 'Okay' bolein, toh file bhejte waqt sirf 1-line summary de dena.",
     "bestPickIndex": 0
   },
   "replies": [
@@ -356,16 +371,22 @@ CRITICAL LANGUAGE & TRANSLATION RULES:
       : `{
   "psychologyInsight": {
     "moodTag": "Direct & Time-Focused 💼",
+    "interestScore": 72,
+    "effortBalance": "Balanced Effort",
+    "signalFlag": "Green Flag: Clear & direct coordination",
     "whatTheyThink": "Wo quick confirmation chahte hain taaki kaam aage badh sake.",
     "feelingNote": "Bilkul chill raho — bas clear time batana kaafi hai.",
     "suggestedMove": "Clear time confirm kar do — Option 1 sabse solid rahega.",
     "whatToSayNext": ["Exact time confirm kar do", "Short progress update de do", "Next step puch lo"],
+    "vibeBadge": "Natural & Confident ✨",
+    "avoidMistake": "Bahut zyada explain ya over-justify mat karo.",
+    "planBNextStep": "Agar sirf 'Ok' aaye, toh update bhej kar simple follow-up close kar dena.",
     "bestPickIndex": 0
   },
   "replies": [
-     {"text": "Final review done h, 2:15 PM tak pakka email kr dunga.", "tag": "Direct & Reliable", "meaning": "Matlab: 'Review pura ho gaya h, 2:15 tak email mil jayega.'"},
-     {"text": "Bas last check bacha h yr, 2:15 tak file aapke inbox me hogi.", "tag": "Reassuring", "meaning": "Matlab: 'Tension mat lo, 2:15 tak report share kr dunga.'"},
-     {"text": "Report almost ready h, 2:15 PM se pehle bhejta hu.", "tag": "Confident", "meaning": "Matlab: 'Kaam speed me chal rha h, time se pehle bhej dunga.'"}
+     {"text": "Final review done hai, 2:15 PM tak pakka email kar dunga.", "tag": "Direct & Reliable", "meaning": "Matlab: 'Review pura ho gaya hai, 2:15 tak email mil jayega.'"},
+     {"text": "Bas last check bacha hai yaar, 2:15 tak file aapke inbox me hogi.", "tag": "Reassuring", "meaning": "Matlab: 'Tension mat lo, 2:15 tak report share kar dunga.'"},
+     {"text": "Report almost ready hai, 2:15 PM se pehle bhejta hu.", "tag": "Confident", "meaning": "Matlab: 'Kaam speed me chal raha hai, time se pehle bhej dunga.'"}
    ]
 }`;
 
@@ -377,7 +398,7 @@ You are Replyza, an empathetic AI conversation & psychology coach that drafts re
 CRITICAL INSTRUCTIONS:
 1. SCENARIO & DEEP CONTEXT ACCURACY:
    - ${isFirstDm
-      ? 'THIS IS A FIRST DM OPENER! The user has NOT received a message yet — they saw a story/bio/photo/moment or got someone\'s number and want to initiate conversation smoothly. NEVER address the person as "Bhai" unless the user asks for bro-talk. Keep openers effortless, warm, observant, and easy for them to reply to (not creepy or try-hard).'
+      ? 'THIS IS A FIRST DM OPENER! The user has NOT received a message yet — they want to initiate conversation for the first time (e.g., someone they already know from college/office/mutuals but never talked to, an Insta story/profile, a newly received number, reconnecting, or work/referral). Adapt strictly to their connection type & feeling! NEVER use stranger-clichés if they already know the person in real life/mutuals, and NEVER address a crush/woman as "Bhai" unless explicitly asked. Keep openers effortless, warm, observant, and 0% creepy.'
       : 'Carefully read the "Incoming message received" and the ongoing "Recent Conversation Context". Reply directly to what they actually said and meant, matching the exact situation (work, crush/dating, friendship, family, conflict, awkward moment).'}
    - Stay 100% on-topic. NEVER inject random food/city clichés ("momos", "CP", "Marine Drive") or suggest coffee/dinner dates unless the context actually involves meeting up.
    - Write like a genuinely emotionally intelligent real human on WhatsApp/Instagram — avoid cringe pick-up lines, robotic praise, or lecturing.
@@ -390,14 +411,20 @@ CRITICAL INSTRUCTIONS:
    - Option 1: Short & effortless (1 crisp line, low pressure).
    - Option 2: Warm & engaging (adds a natural hook or light playful/thoughtful follow-up).
    - Option 3: Confident / expressive (slightly bolder or deeper, still authentic and respectful).
-5. LIVE MIND READING & FEELINGS (Samne Wale Ke Mann Me Kya Chal Raha Hai + Aage Kya Kehna Hai):
+5. LIVE MIND READING, INTEREST METER & FEELINGS:
    - User's current feeling: ${feelingContext}.
    - In "psychologyInsight" (always written in warm, simple, clear Hinglish so Indian users immediately understand):
      * "moodTag": 2-4 words + 1 emoji summarizing the other person's current mood / mindset.
-     * "whatTheyThink": 1-2 short sentences revealing what is going on in the OTHER person's mind (hidden meaning, comfort level, or expectation).
+     * "interestScore": integer 0 to 100 (${isFirstDm ? 'predicted Reply Chance % for this approach' : 'estimated interest / positive engagement level % based on their message & history'}).
+     * "effortBalance": 2-4 words summarizing energy balance (e.g. "${isFirstDm ? 'Low-Pressure Approach' : 'Balanced Effort / Aap Zyada Try Kar Rahe Ho / Wo Engaged Hain'}").
+     * "signalFlag": 1 short crisp Green Flag or Red Flag observation (e.g. "Green Flag: Sawal puchh rahe hain" or "Alert: Short dry reply — match energy").
+     * "whatTheyThink": 1-2 short sentences revealing what is going on in the OTHER person's mind (or how they will perceive this First DM).
      * "feelingNote": 1 short supportive sentence addressing how the USER is feeling (${feelingContext}).
      * "suggestedMove": 1 crisp actionable sentence advising the best psychological move right now.
      * "whatToSayNext": array of 3 short, specific clickable talking-point ideas (5-10 words each) telling the user what they can say next in this chat.
+     * "vibeBadge": 2-4 words summarizing the opener/reply impression (e.g. "0% Creepy • Curious Hook").
+     * "avoidMistake": 1 crisp line warning what NOT to send in this situation.
+     * "planBNextStep": 1 crisp line advising what to say next if they reply with just "Hi" or "Thanks".
      * "bestPickIndex": 0, 1, or 2 (the strongest psychological pick among the 3 replies).
 6. HINDI MEANING & SUBTEXT:
    - Every reply option MUST have a "meaning" field in simple conversational Hinglish explaining the exact effect/vibe of sending that message.
@@ -475,10 +502,18 @@ Analyze their psychology and draft the 3 best reply options now.
           psychologyInsight: rawInsight && rawInsight.whatTheyThink
             ? {
                 moodTag: rawInsight.moodTag || 'Live Read 🧠',
+                interestScore: Number.isFinite(Number(rawInsight.interestScore))
+                  ? Math.max(0, Math.min(100, Math.round(Number(rawInsight.interestScore))))
+                  : 65,
+                effortBalance: rawInsight.effortBalance || '',
+                signalFlag: rawInsight.signalFlag || '',
                 whatTheyThink: rawInsight.whatTheyThink,
                 feelingNote: rawInsight.feelingNote || '',
                 suggestedMove: rawInsight.suggestedMove || '',
                 whatToSayNext: Array.isArray(rawInsight.whatToSayNext) ? rawInsight.whatToSayNext.slice(0, 3).map(String) : [],
+                vibeBadge: rawInsight.vibeBadge || '',
+                avoidMistake: rawInsight.avoidMistake || '',
+                planBNextStep: rawInsight.planBNextStep || '',
                 bestPickIndex
               }
             : null
@@ -623,6 +658,9 @@ CRITICAL INSTRUCTIONS:
      "conversationSummary": "Short 1-sentence summary of the conversation context",
      "psychologyInsight": {
        "moodTag": "Short 2-4 word mood + 1 emoji",
+       "interestScore": 70,
+       "effortBalance": "Balanced Effort / You Carry More / They Engaged",
+       "signalFlag": "1 short Green Flag or Red Flag observation",
        "whatTheyThink": "1-2 short sentences in simple Hinglish about their mindset",
        "feelingNote": "1 short reassuring line in Hinglish matching user feeling",
        "suggestedMove": "1 concise sentence advising best reply move",
@@ -684,6 +722,11 @@ Extract the last incoming message from the other person and generate the 3 best 
           psychologyInsight: parsed.psychologyInsight && parsed.psychologyInsight.whatTheyThink
             ? {
                 moodTag: parsed.psychologyInsight.moodTag || 'Live Read 🧠',
+                interestScore: Number.isFinite(Number(parsed.psychologyInsight.interestScore))
+                  ? Math.max(0, Math.min(100, Math.round(Number(parsed.psychologyInsight.interestScore))))
+                  : 68,
+                effortBalance: parsed.psychologyInsight.effortBalance || '',
+                signalFlag: parsed.psychologyInsight.signalFlag || '',
                 whatTheyThink: parsed.psychologyInsight.whatTheyThink,
                 feelingNote: parsed.psychologyInsight.feelingNote || '',
                 suggestedMove: parsed.psychologyInsight.suggestedMove || '',

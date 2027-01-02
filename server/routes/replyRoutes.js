@@ -16,7 +16,7 @@ const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'im
 const ALLOWED_TWEAK_TYPES = new Set(['shorter', 'spicier', 'polite', 'desi']);
 const ALLOWED_RELATIONSHIPS = new Set(['crush', 'friend', 'work', 'ex', 'family']);
 const ALLOWED_PSYCH_TONES = new Set(['auto', 'feeling', 'logic', 'funny', 'roast', 'professional', 'flirty', 'friendly']);
-const ALLOWED_USER_FEELINGS = new Set(['confused', 'hurt', 'nervous', 'excited', 'boundary', 'chill']);
+const ALLOWED_USER_FEELINGS = new Set(['confused', 'hurt', 'nervous', 'awkward', 'crush', 'excited', 'boundary', 'confident', 'chill']);
 const safeStr = (v, fallback = '', maxLen = 40) =>
   typeof v === 'string' ? v.trim().slice(0, maxLen) : fallback;
 

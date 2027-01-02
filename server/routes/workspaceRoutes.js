@@ -52,6 +52,11 @@ function sanitizeChats(chats) {
       psychologyInsight: c.psychologyInsight && typeof c.psychologyInsight === 'object'
         ? {
             moodTag: safeStr(c.psychologyInsight.moodTag, '', 80),
+            interestScore: Number.isFinite(Number(c.psychologyInsight.interestScore))
+              ? Math.max(0, Math.min(100, Math.round(Number(c.psychologyInsight.interestScore))))
+              : null,
+            effortBalance: safeStr(c.psychologyInsight.effortBalance, '', 80),
+            signalFlag: safeStr(c.psychologyInsight.signalFlag, '', 220),
             whatTheyThink: safeStr(c.psychologyInsight.whatTheyThink, '', 500),
             feelingNote: safeStr(c.psychologyInsight.feelingNote, '', 500),
             suggestedMove: safeStr(c.psychologyInsight.suggestedMove, '', 400),

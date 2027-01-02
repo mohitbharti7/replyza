@@ -69,6 +69,141 @@ const INLINE_USER_FEELINGS = [
   { id: 'boundary', label: '🛡️ Boundary' }
 ];
 
+const REPLY_INSTANT_DEMOS = [
+  {
+    id: 'reply_demo_crush',
+    chipLabel: '💘 Crush: "Hmm dekh ke batati hu"',
+    receivedMessage: 'Hmm dekh ke batati hu',
+    userIntent: 'Bina desperate lage light aur charming reply dena hai',
+    tone: 'funny',
+    language: 'hi_latn',
+    userFeeling: 'confused',
+    psychologyInsight: {
+      moodTag: 'Testing / Unsure 🟡',
+      interestScore: 54,
+      effortBalance: 'Aap Zyada Try Kar Rahe Ho',
+      signalFlag: 'Alert: Seedha haan nahi bola — chill rehkar pressure hatao',
+      whatTheyThink: 'Wo abhi pakka mood me nahi hain ya dekh rahi hain ki aap kitna desperate react karte ho.',
+      feelingNote: 'Confuse mat ho — agar aap chill aur playful rahoge toh unka interest khud badhega.',
+      suggestedMove: 'Peeche mat pado; ek light teasing line bhej kar ball unke court me daal do.',
+      whatToSayNext: [
+        'Halka mazak karke pressure hata do',
+        'Apna schedule busy/chill dikhao',
+        'Unko aaram se decide karne ka time do'
+      ],
+      bestPickIndex: 0
+    },
+    replies: [
+      {
+        tag: 'Playful & Chill',
+        isBestPick: true,
+        text: 'Theek hai madam, zyada mat sochna warna plan ka slot full ho jayega 😉',
+        meaning: 'Matlab: Confident aur fun tareeke se dikha rahe ho ki aap wait karne ke liye desperate nahi ho.'
+      },
+      {
+        tag: 'Teasing',
+        isBestPick: false,
+        text: 'Arre decision lene ke liye committee baithani padegi kya? 😂 Aaram se bata dena.',
+        meaning: 'Matlab: Light humor se mood halka kar rahe ho.'
+      },
+      {
+        tag: 'Unbothered Cool',
+        isBestPick: false,
+        text: 'Sorted hai, jab confirm ho bata dena — tab tak main apna weekend dekh leta hu ✨',
+        meaning: 'Matlab: Respectful space de rahe ho aur apni value maintain kar rahe ho.'
+      }
+    ]
+  },
+  {
+    id: 'reply_demo_manager',
+    chipLabel: '💼 Manager: "Can we connect at 8 PM?"',
+    receivedMessage: 'Can we connect on a quick call at 8 PM today?',
+    userIntent: '8 baje family dinner hai, kal subah 10 baje call shift karni hai politely',
+    tone: 'professional',
+    language: 'en',
+    userFeeling: 'boundary',
+    psychologyInsight: {
+      moodTag: 'Task-Focused 💼',
+      interestScore: 76,
+      effortBalance: 'Work Coordination',
+      signalFlag: 'Green Flag: Short quick check-in — clear alternative time kaam karega',
+      whatTheyThink: 'Unhe bas aaj ka topic close karna hai, unhe nahi pata ki aapka evening engagement hai.',
+      feelingNote: 'Guilt feel karne ki zaroorat nahi — polite alternative time dene se professionalism badhta hai.',
+      suggestedMove: 'Seedha subah ka exact slot offer karo aur urgency check kar lo.',
+      whatToSayNext: [
+        'Tomorrow 10 AM ka clear slot offer karo',
+        'Urgent ho toh short message puch lo',
+        'Polite aur firm boundary rakho'
+      ],
+      bestPickIndex: 0
+    },
+    replies: [
+      {
+        tag: 'Polite Boundary',
+        isBestPick: true,
+        text: 'I have a prior family commitment at 8 PM today. Can we connect first thing tomorrow at 10 AM, or feel free to drop the key points here if it is urgent?',
+        meaning: 'Matlab: Aaj shaam ka polite mana karke kal subah 10 AM aur text option dono de diye.'
+      },
+      {
+        tag: 'Crisp & Solution-First',
+        isBestPick: false,
+        text: 'Won’t be available for a call at 8 PM tonight — happy to jump on at 10 AM tomorrow morning. Let me know if that works!',
+        meaning: 'Matlab: Seedha aur confident corporate boundary.'
+      },
+      {
+        tag: 'Reassuring',
+        isBestPick: false,
+        text: 'Stepping away for a family dinner around 8 PM, so I might miss the call. Would tomorrow 10 AM work to align on this?',
+        meaning: 'Matlab: Warm aur respectful reason ke saath reschedule.'
+      }
+    ]
+  },
+  {
+    id: 'reply_demo_friend',
+    chipLabel: '🔥 Friend: "Tu toh bada busy aadmi hai"',
+    receivedMessage: 'Waah bhai, tu toh bada busy aadmi ho gaya hai aaj kal',
+    userIntent: 'Mazak me roast karke weekend milne ka plan banana hai',
+    tone: 'roast',
+    language: 'hi_latn',
+    userFeeling: 'chill',
+    psychologyInsight: {
+      moodTag: 'Playful Complaint 😄',
+      interestScore: 82,
+      effortBalance: 'Warm Friendship',
+      signalFlag: 'Green Flag: Dost miss kar raha hai — bas thoda roast kar raha hai',
+      whatTheyThink: 'Wo sach me gussa nahi hai, bas chahta hai ki aap pehle ki tarah baat ya meetup plan karo.',
+      feelingNote: 'Aaram se enjoy karo — iska jawab jitna witty hoga utna maza aayega.',
+      suggestedMove: 'Usko wapas halka roast karke seedha meetup ka time puch lo.',
+      whatToSayNext: [
+        'Funny comeback dekar chai/meetup pucho',
+        'Uske khud ke busy hone par taunt maaro',
+        'Weekend ka plan lock karo'
+      ],
+      bestPickIndex: 0
+    },
+    replies: [
+      {
+        tag: 'Desi Roast 🔥',
+        isBestPick: true,
+        text: 'Haan bhai, Ambani ke baad mera hi schedule tight chal raha hai 😂 Bata kab milna hai?',
+        meaning: 'Matlab: Mazaak me roast accept karke seedha milne ki baat chhed di.'
+      },
+      {
+        tag: 'Reverse Uno',
+        isBestPick: false,
+        text: 'Khud 3 din baad reply karta hai aur mujhe busy bol raha hai? Chai pilane aa is weekend 😜',
+        meaning: 'Matlab: Uski hi taang kheench kar weekend meetup fix kar rahe ho.'
+      },
+      {
+        tag: 'Chill Banter',
+        isBestPick: false,
+        text: 'Appointment le le phir, Friday shaam ka ek slot khali kar deta hu tere liye 😎🔥',
+        meaning: 'Matlab: Dostana swag ke saath Friday plan suggest kiya.'
+      }
+    ]
+  }
+];
+
 const DEFAULT_CHATS = [
   {
     id: 'chat_crush',
@@ -262,12 +397,18 @@ export default function AssistantTool({ onCopied }) {
   const privateModeRef = useRef(false);
   const [clearingHistory, setClearingHistory] = useState(false);
 
-  // Top Feature Mode Switcher: 2 focused tabs ('chat' | 'opener') — Mind Reading lives inline below chatbox
+  // Top Feature Mode Switcher: Default to 'opener' (Start First DM) on initial website visit unless #chat/#kalesh/share target is active
   const [featureMode, setFeatureMode] = useState(() => {
     try {
-      if (typeof window !== 'undefined' && window.location.hash === '#opener') return 'opener';
-    } catch (e) { /* ignore */ }
-    return 'chat';
+      if (typeof window !== 'undefined') {
+        const hash = window.location.hash;
+        const params = new URLSearchParams(window.location.search);
+        if (hash === '#kalesh' || hash === '#chat' || hash === '#psychology' || params.get('shared') === '1' || params.get('text') || params.get('title')) {
+          return 'chat';
+        }
+      }
+    } catch { /* ignore */ }
+    return 'opener';
   });
 
   // Listen to hash changes in URL (#kalesh, #opener, #chat)
@@ -1369,8 +1510,12 @@ export default function AssistantTool({ onCopied }) {
         userFeeling: activeFeeling
       });
 
+      const rawScore = Number(data.scores?.interest);
       const compactInsight = {
         moodTag: data.mindsetTag || 'Live Read 🧠',
+        interestScore: Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 60,
+        effortBalance: rawScore >= 70 ? 'Balanced / Engaged' : rawScore >= 45 ? 'Mixed Energy' : 'Low Effort',
+        signalFlag: (Array.isArray(data.greenFlags) && data.greenFlags[0]) || (Array.isArray(data.redFlags) && data.redFlags[0]) || '',
         whatTheyThink: data.hiddenIntent || '',
         feelingNote: data.feelingAdvice || '',
         suggestedMove: data.bestMove || '',
@@ -1517,6 +1662,25 @@ export default function AssistantTool({ onCopied }) {
     if (onCopied) onCopied('Restored original reply ↩️');
   };
 
+  // Run a zero-latency, zero-credit 1-Tap Instant Demo in Reply & Mind Reader
+  const handleRunReplyDemo = (demo) => {
+    setInputMode('text');
+    setIsContinuingChat(false);
+    setReceivedMessage(demo.receivedMessage);
+    setUserIntent(demo.userIntent);
+    setReplyVibe(demo.tone);
+    setOutputLang(demo.language);
+    setUserFeeling(demo.userFeeling || 'chill');
+    setBasisError(false);
+    setPsychologyInsight(demo.psychologyInsight);
+    setSmartReplies(demo.replies);
+    setHasGenerated(true);
+    setDecodedExplanation(null);
+    if (onCopied) {
+      onCopied('Instant Demo loaded! Ab aap apna asli message paste karke try kar sakte hain ⚡');
+    }
+  };
+
   // Reset to fresh chat
   const handleStartFreshChat = () => {
     setReceivedMessage('');
@@ -1567,29 +1731,6 @@ export default function AssistantTool({ onCopied }) {
       }}>
         <button
           type="button"
-          onClick={() => setFeatureMode('chat')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '10px 18px',
-            borderRadius: '12px',
-            border: 'none',
-            background: featureMode === 'chat' ? 'var(--primary-gradient)' : 'transparent',
-            color: featureMode === 'chat' ? '#FFFFFF' : '#94A3B8',
-            fontWeight: 700,
-            fontSize: '0.88rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            boxShadow: featureMode === 'chat' ? '0 4px 14px rgba(99, 102, 241, 0.4)' : 'none'
-          }}
-        >
-          <MessageSquare size={16} />
-          <span>💬 Reply & Maintain Chat</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => setFeatureMode('opener')}
           style={{
             display: 'flex',
@@ -1609,7 +1750,7 @@ export default function AssistantTool({ onCopied }) {
             boxShadow: featureMode === 'opener' ? '0 4px 14px rgba(236, 72, 153, 0.4)' : 'none'
           }}
         >
-          <Camera size={16} />
+          <Sparkles size={16} />
           <span>👋 Start First DM</span>
           <span style={{
             fontSize: '0.68rem',
@@ -1618,7 +1759,30 @@ export default function AssistantTool({ onCopied }) {
             borderRadius: '20px',
             textTransform: 'uppercase',
             fontWeight: 800
-          }}>Number / ID</span>
+          }}>Pehli Baat</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFeatureMode('chat')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            borderRadius: '12px',
+            border: 'none',
+            background: featureMode === 'chat' ? 'var(--primary-gradient)' : 'transparent',
+            color: featureMode === 'chat' ? '#FFFFFF' : '#94A3B8',
+            fontWeight: 700,
+            fontSize: '0.88rem',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+            boxShadow: featureMode === 'chat' ? '0 4px 14px rgba(99, 102, 241, 0.4)' : 'none'
+          }}
+        >
+          <MessageSquare size={16} />
+          <span>💬 Reply &amp; Mind Reader</span>
         </button>
       </div>
 
@@ -2482,6 +2646,42 @@ export default function AssistantTool({ onCopied }) {
                 /* Traditional Text Form */
                 <>
                   {/* Field 1: Incoming message */}
+                  {/* ⚡ 1-Tap Instant Demo Chips (Only shown when box is empty) */}
+                  {!receivedMessage.trim() && !userIntent.trim() && !hasGenerated && (
+                    <div style={{
+                      marginBottom: '12px',
+                      padding: '10px 12px',
+                      borderRadius: '12px',
+                      background: 'rgba(99, 102, 241, 0.08)',
+                      border: '1px dashed rgba(129, 140, 248, 0.38)'
+                    }}>
+                      <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#A5B4FC', marginBottom: '7px' }}>
+                        ⚡ Try in 1 Tap (Zero Typing Demo):
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        {REPLY_INSTANT_DEMOS.map((demo) => (
+                          <button
+                            key={demo.id}
+                            type="button"
+                            onClick={() => handleRunReplyDemo(demo)}
+                            style={{
+                              padding: '5px 10px',
+                              borderRadius: '9999px',
+                              border: '1px solid rgba(129, 140, 248, 0.35)',
+                              background: 'rgba(15, 23, 42, 0.72)',
+                              color: '#E0E7FF',
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {demo.chipLabel}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="simple-input-label-row">
                     <label htmlFor="received-msg-input" className="simple-field-label">
                       1. Unka message kya aaya? <span style={{ fontSize: '0.75rem', color: '#94A3B8', fontWeight: 400 }}>(Paste karein)</span>
@@ -3136,9 +3336,87 @@ export default function AssistantTool({ onCopied }) {
               ))}
             </div>
 
-            {/* Mind Reading Output: What's in their mind + Feeling guidance + What to say next */}
+            {/* Mind Reading Output: Interest Meter + What's in their mind + Feeling guidance + Share Vibe Card */}
             {psychologyInsight ? (
-              <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', flexDirection: 'column', gap: '7px' }}>
+              <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {/* Interest & Red-Flag Meter */}
+                {Number.isFinite(Number(psychologyInsight.interestScore)) && (() => {
+                  const score = Math.max(0, Math.min(100, Math.round(Number(psychologyInsight.interestScore))));
+                  const meterColor = score >= 70 ? '#10B981' : score >= 45 ? '#F59E0B' : '#EF4444';
+                  const scoreBadge = score >= 70 ? `💚 ${score}% Interested` : score >= 45 ? `🟡 ${score}% Mixed Signals` : `🔴 ${score}% Dry / Low Effort`;
+                  return (
+                    <div style={{
+                      padding: '9px 11px',
+                      borderRadius: '10px',
+                      background: 'rgba(15, 23, 42, 0.72)',
+                      border: '1px solid rgba(56, 189, 248, 0.25)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '0.78rem', fontWeight: 800, color: meterColor }}>
+                            {scoreBadge}
+                          </span>
+                          {psychologyInsight.effortBalance && (
+                            <span style={{
+                              fontSize: '0.7rem',
+                              fontWeight: 600,
+                              padding: '2px 7px',
+                              borderRadius: '9999px',
+                              background: 'rgba(148, 163, 184, 0.14)',
+                              color: '#CBD5E1'
+                            }}>
+                              {psychologyInsight.effortBalance}
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setStoryCardData({
+                            incomingMessage: (isContinuingChat ? nextIncomingMessage : receivedMessage) || conversationHistory.slice(-1)[0]?.text || '',
+                            replyText: smartReplies?.[psychologyInsight.bestPickIndex || 0]?.text || smartReplies?.[0]?.text || psychologyInsight.suggestedMove || '',
+                            replyTag: smartReplies?.[psychologyInsight.bestPickIndex || 0]?.tag || psychologyInsight.moodTag || 'Mind Read',
+                            tone: replyVibe || 'friendly',
+                            interestScore: score,
+                            mindRead: psychologyInsight.whatTheyThink,
+                            signalFlag: psychologyInsight.signalFlag || ''
+                          })}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '3px 9px',
+                            borderRadius: '9999px',
+                            border: '1px solid rgba(245, 158, 11, 0.42)',
+                            background: 'rgba(245, 158, 11, 0.14)',
+                            color: '#FDE68A',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            cursor: 'pointer'
+                          }}
+                          title="Generate anonymous Vibe & Mind Read PNG card to share"
+                        >
+                          <ImageIcon size={12} />
+                          <span>📸 Share Vibe Card</span>
+                        </button>
+                      </div>
+
+                      <div style={{ width: '100%', height: '6px', borderRadius: '9999px', background: 'rgba(148, 163, 184, 0.18)', overflow: 'hidden' }}>
+                        <div style={{ width: `${Math.max(8, score)}%`, height: '100%', background: meterColor, borderRadius: '9999px' }} />
+                      </div>
+
+                      {psychologyInsight.signalFlag && (
+                        <div style={{ fontSize: '0.74rem', color: '#CBD5E1' }}>
+                          {psychologyInsight.signalFlag}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 <div style={{ fontSize: '0.84rem', color: '#F1F5F9', lineHeight: 1.5 }}>
                   <strong style={{ color: '#7DD3FC' }}>🧠 Unke mann me kya chal raha hai: </strong>
                   <span>{psychologyInsight.whatTheyThink}</span>

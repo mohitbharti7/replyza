@@ -22,7 +22,7 @@ export default function Footer() {
             <span style={{ color: '#FFFFFF' }}>Replyza</span>
           </div>
           <p>
-            Say it better in any language. Replyza empowers you with polished, natural English messages and replies for WhatsApp, Instagram DMs, and workplace chats.
+            Start First DMs, read chat psychology, and reply naturally in Hinglish, Hindi, or English for WhatsApp, Instagram DMs, and workplace chats.
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '16px', fontSize: '0.8rem', color: '#10B981' }}>
             <Shield size={14} />
