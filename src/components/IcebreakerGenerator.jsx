@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Sparkles,
   Copy,
@@ -9,7 +9,8 @@ import {
   ShieldAlert,
   LifeBuoy,
   Target,
-  Image as ImageIcon
+  Image as ImageIcon,
+  UserPlus
 } from 'lucide-react';
 import { SUPPORTED_REPLY_LANGUAGES } from '../services/messageService';
 import { fetchSmartReplies, fetchWorkspaceApi, saveWorkspaceOpenerApi } from '../services/apiService';
@@ -20,31 +21,36 @@ const CONNECTION_TYPES = [
     id: 'known_stranger',
     label: '👀 Pehle Se Jaanta Hu (Baat Nahi Hui)',
     promptLabel: 'Already know each other (same college/office/mutuals) but never talked before',
-    placeholder: 'e.g., Same college/coaching ya mutual friends me dekha hai, aaj unki profile/story dekhi...'
+    sawPlaceholder: 'Jaise: "Same college / coaching me roz dekhta hu, aaj unki Insta ID mili"',
+    sayPlaceholder: 'Jaise: "Bas simple Hi bol kar puchhna hai ki wo kaunse batch ya course me hain"'
   },
   {
     id: 'insta_story',
     label: '📸 Insta Profile / Story',
     promptLabel: 'Saw their Instagram story, photo, reel or bio (new/stranger)',
-    placeholder: 'e.g., Unhone coffee / sunset / dog ki Insta story lagayi, ya travel reel post ki...'
+    sawPlaceholder: 'Jaise: "Unhone coffee aur baarish wali Insta story lagayi hai"',
+    sayPlaceholder: 'Jaise: "Story ki tareef karke puchhna hai ki yeh kaunsa cafe ya jagah hai"'
   },
   {
     id: 'new_number',
     label: '📱 Naya WhatsApp Number',
     promptLabel: 'Got their WhatsApp number from a group, event, wedding, or mutual friend',
-    placeholder: 'e.g., Kal event / shaadi / trip me mile the aur number mila...'
+    sawPlaceholder: 'Jaise: "Kal dost ki party / shaadi me mile the aur WhatsApp number mila"',
+    sayPlaceholder: 'Jaise: "Batana hai ki milke achha laga aur aage touch me rehna hai"'
   },
   {
     id: 'reconnect',
     label: '🔄 Purana Contact',
     promptLabel: 'Old classmate, ex-colleague, or friend reconnecting after a long time',
-    placeholder: 'e.g., School/purane batch me saath the, kaafi mahino baad baat start karni hai...'
+    sawPlaceholder: 'Jaise: "School ke purane dost hain, 2 saal baad unki post dikhi"',
+    sayPlaceholder: 'Jaise: "Puchhna hai aaj kal kahan ho aur sab kaisa chal raha hai"'
   },
   {
     id: 'work_network',
     label: '💼 Work / Senior / Referral',
     promptLabel: 'Professional approach to a senior, recruiter, mentor, or potential client',
-    placeholder: 'e.g., Senior ki LinkedIn/Insta profile dekhi, internship ya job referral ke liye puchhna hai...'
+    sawPlaceholder: 'Jaise: "LinkedIn par senior hain, unki company me internship nikli hai"',
+    sayPlaceholder: 'Jaise: "Resume bhej kar 2 minute advice aur referral ke liye puchhna hai"'
   }
 ];
 
@@ -68,12 +74,13 @@ const FIRST_DM_DEMOS = [
   {
     id: 'demo_known',
     chipLabel: '👀 Pehle se jaanta hu, baat nahi hui',
+    personName: 'Priya (College)',
     connectionType: 'known_stranger',
     userFeeling: 'awkward',
     tone: 'feeling',
     language: 'hi_latn',
     whatYouSaw: 'Same college aur mutual friends me kaafi time se dekha hai, par kabhi baat nahi hui',
-    whatToSay: 'Ajeeb lage bina natural si pehli baat shuru karni hai',
+    whatToSay: 'Bas simple Hi bol kar puchhna hai ki wo kaunse batch me hain',
     insight: {
       interestScore: 84,
       vibeBadge: '0% Creepy • Honest Hook',
@@ -94,7 +101,7 @@ const FIRST_DM_DEMOS = [
       },
       {
         tag: 'Curiosity Hook',
-        text: 'Wait, tum wahi ho na jo college fest/batch wale group me active rehti ho? Kaafi time se laga tha par confirm nahi tha 😅',
+        text: 'Wait, tum wahi ho na jo college batch wale group me ho? Waise aap kaunse department/course me ho?',
         meaning: 'Matlab: Ek natural question hai jiska jawab dena bahut aasaan hota hai.'
       }
     ]
@@ -102,12 +109,13 @@ const FIRST_DM_DEMOS = [
   {
     id: 'demo_story',
     chipLabel: '📸 Rainy coffee + dog story dekhi',
+    personName: 'Ananya',
     connectionType: 'insta_story',
     userFeeling: 'crush',
     tone: 'funny',
     language: 'hi_latn',
     whatYouSaw: 'Unhone rainy evening coffee aur ek cute dog ke saath balcony ki Insta story lagayi hai',
-    whatToSay: 'Light compliment aur playful sawaal ke saath reply chahiye',
+    whatToSay: 'Story ki tareef karke puchhna hai ki dog ka naam kya hai ya kaunsi jagah hai',
     insight: {
       interestScore: 88,
       vibeBadge: 'High Reply Chance • Playful',
@@ -136,12 +144,13 @@ const FIRST_DM_DEMOS = [
   {
     id: 'demo_work',
     chipLabel: '💼 Senior se referral maangna hai',
+    personName: 'Aman (Senior)',
     connectionType: 'work_network',
     userFeeling: 'nervous',
     tone: 'professional',
     language: 'en',
     whatYouSaw: 'College senior working at a product company where internship roles are open',
-    whatToSay: 'Polite referral aur 2 minute advice maangni hai bina pushy lage',
+    whatToSay: 'Resume bhej kar 2 minute advice aur referral ke liye puchhna hai',
     insight: {
       interestScore: 81,
       vibeBadge: 'Crisp • Respects Their Time',
@@ -169,9 +178,16 @@ const FIRST_DM_DEMOS = [
   }
 ];
 
-export default function IcebreakerGenerator({ triggerToast, onContinueInChat, onOpenStoryCard, privateMode = false }) {
+export default function IcebreakerGenerator({
+  triggerToast,
+  onContinueInChat,
+  onOpenStoryCard,
+  onSyncFirstDmChat,
+  privateMode = false
+}) {
   const { user, openLimitModal, refreshCreditsFromBackend } = useAuth?.() || {};
 
+  const [personName, setPersonName] = useState('');
   const [connectionType, setConnectionType] = useState('known_stranger');
   const [userFeeling, setUserFeeling] = useState('nervous');
   const [whatYouSaw, setWhatYouSaw] = useState('');
@@ -183,6 +199,10 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
   const [dmInsight, setDmInsight] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState(null);
+  const [isDemoPreview, setIsDemoPreview] = useState(false);
+
+  // Links this First DM session to one dedicated, isolated chat tab (never touches Sarah/Manager/others)
+  const linkedChatIdRef = useRef(null);
 
   const activeConnectionMeta =
     CONNECTION_TYPES.find(c => c.id === connectionType) || CONNECTION_TYPES[0];
@@ -197,6 +217,7 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
         const parts = saved.contextInput.split('\n---\n');
         setWhatYouSaw(parts[0] || '');
         if (parts[1]) setWhatToSay(parts[1]);
+        if (parts[2]) setPersonName(parts[2]);
       }
       if (saved.categoryId && CONNECTION_TYPES.some(c => c.id === saved.categoryId)) {
         setConnectionType(saved.categoryId);
@@ -208,7 +229,38 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
     return () => { mounted = false; };
   }, [user?.id]);
 
+  // Auto-create & sync an isolated chat thread under this person's name as soon as they type name + message context
+  useEffect(() => {
+    if (!onSyncFirstDmChat || isDemoPreview) return;
+    const cleanName = personName.trim();
+    const hasContent = whatYouSaw.trim().length >= 3 || whatToSay.trim().length >= 3;
+    if (cleanName.length < 2 || !hasContent) return;
+
+    const timer = setTimeout(() => {
+      const savedId = onSyncFirstDmChat({
+        chatId: linkedChatIdRef.current,
+        personName: cleanName,
+        tone,
+        language,
+        userFeeling,
+        userIntent: whatToSay.trim() || whatYouSaw.trim(),
+        smartReplies: openers,
+        psychologyInsight: dmInsight,
+        contextTitle: whatYouSaw.trim() || cleanName
+      });
+      if (savedId && !linkedChatIdRef.current) {
+        linkedChatIdRef.current = savedId;
+      }
+    }, 650);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [personName, whatYouSaw, whatToSay, tone, language, userFeeling, isDemoPreview]);
+
   const handleRunInstantDemo = (demo) => {
+    linkedChatIdRef.current = null;
+    setIsDemoPreview(true);
+    setPersonName(demo.personName || '');
     setConnectionType(demo.connectionType);
     setUserFeeling(demo.userFeeling);
     setTone(demo.tone);
@@ -219,11 +271,14 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
     setDmInsight(demo.insight);
     setBasisError(false);
     if (triggerToast) {
-      triggerToast('Instant Demo ready! Ab aap khud ka scenario likh kar bhi try kar sakte hain ⚡');
+      triggerToast('Instant Demo ready! Ab aap unka naam aur apna scenario likh kar try karein ⚡');
     }
   };
 
   const handleClearInputs = () => {
+    linkedChatIdRef.current = null;
+    setIsDemoPreview(false);
+    setPersonName('');
     setWhatYouSaw('');
     setWhatToSay('');
     setOpeners([]);
@@ -236,20 +291,22 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
     const sayClean = whatToSay.trim();
 
     if (!sawClean && !sayClean) {
-      if (triggerToast) triggerToast('Pehle likhein ki aapne kya dekha ya kis context me DM bhejna hai!');
+      if (triggerToast) triggerToast('Pehle likhein ki aapne kya dekha ya aap unko kya bolna chahte ho!');
       return;
     }
     if (!tone) {
       setBasisError(true);
-      if (triggerToast) triggerToast('⚠️ Pehle select karein ki message kis base par dena hai!');
+      if (triggerToast) triggerToast('⚠️ Pehle step 3 me select karein ki message kis base par dena hai!');
       return;
     }
     setBasisError(false);
+    setIsDemoPreview(false);
 
     setIsGenerating(true);
     try {
       const feelingLabel = FIRST_DM_FEELINGS.find(f => f.id === userFeeling)?.label || userFeeling;
-      const promptIncoming = `[FIRST DM] Connection: "${activeConnectionMeta.promptLabel}". User feeling right now: "${feelingLabel}". Context / What user noticed: "${sawClean || activeConnectionMeta.promptLabel}".`;
+      const namePrefix = personName.trim() ? `Target person name: "${personName.trim()}". ` : '';
+      const promptIncoming = `[FIRST DM] ${namePrefix}Connection: "${activeConnectionMeta.promptLabel}". User feeling right now: "${feelingLabel}". Context / What user noticed: "${sawClean || activeConnectionMeta.promptLabel}".`;
       const promptIntent = sayClean || 'Start the conversation naturally without sounding awkward or desperate.';
 
       const res = await fetchSmartReplies({
@@ -264,9 +321,26 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
       });
 
       const nextOpeners = Array.isArray(res) ? res : [];
+      const nextInsight = res?.psychologyInsight || null;
       setOpeners(nextOpeners);
-      setDmInsight(res?.psychologyInsight || null);
+      setDmInsight(nextInsight);
       refreshCreditsFromBackend?.();
+
+      // Sync to this person's dedicated isolated chat tab (never touches Sarah/Manager/other chats)
+      if (onSyncFirstDmChat) {
+        const savedId = onSyncFirstDmChat({
+          chatId: linkedChatIdRef.current,
+          personName: personName.trim(),
+          tone,
+          language,
+          userFeeling,
+          userIntent: sayClean || sawClean,
+          smartReplies: nextOpeners,
+          psychologyInsight: nextInsight,
+          contextTitle: sawClean || personName.trim()
+        });
+        if (savedId) linkedChatIdRef.current = savedId;
+      }
 
       if (!privateMode) {
         saveWorkspaceOpenerApi({
@@ -274,7 +348,7 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
           tone,
           language,
           regionalVibe: 'all_india',
-          contextInput: `${sawClean}\n---\n${sayClean}`,
+          contextInput: `${sawClean}\n---\n${sayClean}\n---\n${personName.trim()}`,
           openers: nextOpeners
         });
       }
@@ -298,7 +372,7 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
     } catch { /* ignore */ }
   };
 
-  const showEmptyDemos = !whatYouSaw.trim() && !whatToSay.trim() && openers.length === 0;
+  const showEmptyDemos = !personName.trim() && !whatYouSaw.trim() && !whatToSay.trim() && openers.length === 0;
   const replyChance = Number.isFinite(Number(dmInsight?.interestScore)) ? Number(dmInsight.interestScore) : null;
   const chanceColor = replyChance >= 75 ? '#10B981' : replyChance >= 50 ? '#F59E0B' : '#EC4899';
 
@@ -319,22 +393,22 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
             👋 Start First DM — Pehli Baat Shuru Karein
           </h3>
           <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#94A3B8' }}>
-            Batayein aap unhe kaise jaante ho aur aapko kaisa feel ho raha hai — AI bina awkward lage best pehla message banayega.
+            Unka naam, connection aur apni feeling chunein — unke naam se ek alag chat save hogi jo kisi aur ki chat me mix nahi hogi.
           </p>
         </div>
 
-        {(whatYouSaw.trim() || whatToSay.trim() || openers.length > 0) && (
+        {(personName.trim() || whatYouSaw.trim() || whatToSay.trim() || openers.length > 0) && (
           <button
             type="button"
             className="simple-clear-btn"
             onClick={handleClearInputs}
           >
-            Clear / Reset
+            + New Person / Clear
           </button>
         )}
       </div>
 
-      {/* ⚡ 1-Tap Instant Demo Chips (Only when box is empty so new visitors feel the magic in 0.2s) */}
+      {/* ⚡ 1-Tap Instant Demo Chips (Only when empty) */}
       {showEmptyDemos && (
         <div style={{
           marginBottom: '14px',
@@ -370,7 +444,35 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
         </div>
       )}
 
-      {/* A. Connection / Familiarity Chips */}
+      {/* Person Name Field — automatically creates & isolates their chat tab */}
+      <div style={{ marginBottom: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', marginBottom: '6px' }}>
+          <label htmlFor="first-dm-person-name" className="simple-field-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: 0 }}>
+            <UserPlus size={14} color="#F472B6" />
+            <span>Unka Naam (Jinko DM bhejna hai)</span>
+          </label>
+          <span style={{ fontSize: '0.72rem', color: '#6EE7B7', fontWeight: 600 }}>
+            {personName.trim().length >= 2 && (whatYouSaw.trim().length >= 3 || whatToSay.trim().length >= 3) && !isDemoPreview
+              ? `✓ "${personName.trim()}" ki alag chat ready hai`
+              : 'Inke naam se alag chat maintain hogi'}
+          </span>
+        </div>
+        <input
+          id="first-dm-person-name"
+          type="text"
+          className="simple-textarea"
+          style={{ minHeight: 'unset', padding: '10px 13px' }}
+          value={personName}
+          onChange={(e) => {
+            setIsDemoPreview(false);
+            setPersonName(e.target.value);
+          }}
+          placeholder="Jaise: Priya, Ananya, Rahul, Senior Aman..."
+          maxLength={32}
+        />
+      </div>
+
+      {/* 1. Connection / Familiarity Chips */}
       <div style={{ marginBottom: '12px' }}>
         <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#E2E8F0', marginBottom: '6px' }}>
           1. Unse aapka connection kya hai?
@@ -398,8 +500,8 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
         </div>
       </div>
 
-      {/* B. User Feeling / Hesitation Chips */}
-      <div style={{ marginBottom: '14px' }}>
+      {/* 2. User Feeling / Hesitation Chips */}
+      <div style={{ marginBottom: '12px' }}>
         <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#E2E8F0', marginBottom: '6px' }}>
           2. Abhi aapko kaisa feel / jhijhak ho rahi hai?
         </div>
@@ -426,37 +528,7 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
         </div>
       </div>
 
-      {/* 3. What Did You See / Context? */}
-      <div style={{ marginBottom: '12px' }}>
-        <label htmlFor="first-dm-saw" className="simple-field-label" style={{ display: 'block', marginBottom: '6px' }}>
-          3. Aapne kya dekha / kis baare me baat karni hai?
-        </label>
-        <textarea
-          id="first-dm-saw"
-          className="simple-textarea"
-          rows={2}
-          value={whatYouSaw}
-          onChange={(e) => setWhatYouSaw(e.target.value)}
-          placeholder={activeConnectionMeta.placeholder}
-        />
-      </div>
-
-      {/* 4. What Do You Want to Say? */}
-      <div style={{ marginBottom: '12px' }}>
-        <label htmlFor="first-dm-say" className="simple-field-label" style={{ display: 'block', marginBottom: '6px' }}>
-          4. Aap usko kya kehna chahte ho? <span className="optional-tag">Optional</span>
-        </label>
-        <textarea
-          id="first-dm-say"
-          className="simple-textarea optional-input"
-          rows={2}
-          value={whatToSay}
-          onChange={(e) => setWhatToSay(e.target.value)}
-          placeholder="e.g., Bina creepy lage natural baat start karni hai, ya story par funny comment karna hai..."
-        />
-      </div>
-
-      {/* 5. Mandatory Basis + Language */}
+      {/* 3. Mandatory Basis + Language (Moved right below Feeling!) */}
       <div style={{
         padding: '10px 12px',
         borderRadius: '12px',
@@ -466,7 +538,7 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
           <span style={{ fontSize: '0.78rem', fontWeight: 700, color: basisError ? '#FCA5A5' : '#E2E8F0' }}>
-            5. Message kis base par dena hai? <span style={{ color: '#F472B6' }}>* (Select karna zaroori hai)</span>
+            3. Message kis base par dena hai? <span style={{ color: '#F472B6' }}>* (Select karna zaroori hai)</span>
           </span>
           <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
             {SUPPORTED_REPLY_LANGUAGES.map(l => (
@@ -515,6 +587,42 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
             </button>
           ))}
         </div>
+      </div>
+
+      {/* 4. Crystal-Clear Context Input */}
+      <div style={{ marginBottom: '12px' }}>
+        <label htmlFor="first-dm-saw" className="simple-field-label" style={{ display: 'block', marginBottom: '6px' }}>
+          4. Unki story, profile ya mulaqat ke baare me 1 line likhein:
+        </label>
+        <textarea
+          id="first-dm-saw"
+          className="simple-textarea"
+          rows={2}
+          value={whatYouSaw}
+          onChange={(e) => {
+            setIsDemoPreview(false);
+            setWhatYouSaw(e.target.value);
+          }}
+          placeholder={activeConnectionMeta.sawPlaceholder}
+        />
+      </div>
+
+      {/* 5. Crystal-Clear Intent Input */}
+      <div style={{ marginBottom: '14px' }}>
+        <label htmlFor="first-dm-say" className="simple-field-label" style={{ display: 'block', marginBottom: '6px' }}>
+          5. Aap unko kya bolna ya puchhna chahte ho? <span className="optional-tag">Optional</span>
+        </label>
+        <textarea
+          id="first-dm-say"
+          className="simple-textarea optional-input"
+          rows={2}
+          value={whatToSay}
+          onChange={(e) => {
+            setIsDemoPreview(false);
+            setWhatToSay(e.target.value);
+          }}
+          placeholder={activeConnectionMeta.sayPlaceholder}
+        />
       </div>
 
       {/* Generate CTA */}
@@ -723,9 +831,11 @@ export default function IcebreakerGenerator({ triggerToast, onContinueInChat, on
                       tone,
                       language,
                       contextTitle: whatYouSaw.trim() || activeConnectionMeta.label,
+                      personName: personName.trim(),
+                      existingChatId: linkedChatIdRef.current,
                       createNewChat: true
                     })}
-                    title="Send kiya? Nayi chat thread me maintain karein"
+                    title="Send kiya? Inke naam ki alag chat me maintain karein"
                   >
                     <span>Maintain Chat ➔</span>
                   </button>

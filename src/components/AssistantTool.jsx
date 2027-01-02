@@ -487,6 +487,82 @@ export default function AssistantTool({ onCopied }) {
     })();
   }, []);
 
+  // Create or update an isolated First DM chat thread by ID (never leaks into any other person's chat)
+  const handleUpsertFirstDmChat = ({
+    chatId = null,
+    personName = '',
+    tone = '',
+    language = 'hi_latn',
+    userFeeling = 'chill',
+    userIntent = '',
+    smartReplies = [],
+    psychologyInsight = null,
+    contextTitle = ''
+  }) => {
+    const baseChats = Array.isArray(chatsRef.current) && chatsRef.current.length > 0 ? chatsRef.current : chats;
+    const cleanPerson = personName.trim().slice(0, 32);
+    const matchedByName = !chatId && cleanPerson
+      ? baseChats.find(c => c.personaTag === 'First DM' && (c.name || '').trim().toLowerCase() === cleanPerson.toLowerCase())
+      : null;
+    const targetId = chatId || matchedByName?.id || ('chat_dm_' + Date.now());
+    const cleanCtx = contextTitle.replace(/\s+/g, ' ').trim();
+    const fallbackName = cleanCtx
+      ? `First DM: ${cleanCtx.slice(0, 18)}${cleanCtx.length > 18 ? '…' : ''}`
+      : `First DM ${baseChats.length + 1}`;
+    const resolvedName = cleanPerson || fallbackName;
+
+    const existing = baseChats.find(c => c.id === targetId);
+    const currentActiveId = activeChatIdRef.current || activeChatId;
+
+    const updatedChats = existing
+      ? baseChats.map(c => c.id === targetId ? {
+          ...c,
+          name: cleanPerson || c.name || resolvedName,
+          tone: tone || c.tone || '',
+          language: language || c.language || 'hi_latn',
+          userFeeling: userFeeling || c.userFeeling || 'chill',
+          userIntent: typeof userIntent === 'string' ? userIntent : c.userIntent,
+          smartReplies: Array.isArray(smartReplies) && smartReplies.length > 0 ? [...smartReplies] : (c.smartReplies || []),
+          psychologyInsight: psychologyInsight || c.psychologyInsight || null,
+          hasGenerated: Boolean((Array.isArray(smartReplies) && smartReplies.length > 0) || c.hasGenerated)
+        } : c)
+      : [
+          ...baseChats,
+          {
+            id: targetId,
+            name: resolvedName,
+            personaTag: 'First DM',
+            tone: tone || '',
+            regionalVibe: 'all_india',
+            language: language || 'hi_latn',
+            textStyle: 'clean',
+            userFeeling: userFeeling || 'chill',
+            receivedMessage: '',
+            userIntent: userIntent || '',
+            inputMode: 'text',
+            screenshotImage: null,
+            screenshotMime: 'image/png',
+            detectedContext: null,
+            conversationHistory: [],
+            selectedSentReply: '',
+            isContinuingChat: false,
+            nextIncomingMessage: '',
+            nextUserIntent: '',
+            smartReplies: Array.isArray(smartReplies) ? [...smartReplies] : [],
+            psychologyInsight: psychologyInsight || null,
+            hasGenerated: Boolean(Array.isArray(smartReplies) && smartReplies.length > 0)
+          }
+        ];
+
+    updateChatsState(updatedChats, currentActiveId);
+
+    if (workspaceReadyRef.current && !privateModeRef.current) {
+      saveWorkspaceChatsApi({ activeChatId: currentActiveId, chats: updatedChats });
+    }
+
+    return targetId;
+  };
+
   // Carry any First DM opener or Mind Reader reply seamlessly into ongoing Chat Flow so user can maintain the conversation
   const handleContinueInChatFromTool = ({
     sentText,
@@ -494,6 +570,8 @@ export default function AssistantTool({ onCopied }) {
     tone = null,
     language = null,
     contextTitle = '',
+    personName = '',
+    existingChatId = null,
     createNewChat = false
   }) => {
     if (!sentText) return;
@@ -506,29 +584,69 @@ export default function AssistantTool({ onCopied }) {
     if (createNewChat) {
       const currentActiveId = activeChatIdRef.current || activeChatId;
       const baseChats = Array.isArray(chatsRef.current) && chatsRef.current.length > 0 ? chatsRef.current : chats;
-      const newId = 'chat_' + Date.now();
+      const existingTarget = existingChatId ? baseChats.find(c => c.id === existingChatId) : null;
+      const targetId = existingTarget ? existingTarget.id : (existingChatId || ('chat_' + Date.now()));
+
+      const cleanPerson = personName.trim().slice(0, 32);
       const cleanedLabel = contextTitle
         ? contextTitle.replace(/\s+/g, ' ').trim().slice(0, 18)
         : '';
-      const newChatName = cleanedLabel
+      const fallbackName = cleanedLabel
         ? `First DM: ${cleanedLabel}${contextTitle.trim().length > 18 ? '…' : ''}`
         : `First DM ${baseChats.length + 1}`;
-      const nextLang = language || outputLang || 'hi_latn';
+      const newChatName = cleanPerson || existingTarget?.name || fallbackName;
+      const nextLang = language || outputLang || existingTarget?.language || 'hi_latn';
 
-      const newChat = {
-        id: newId,
+      // Preserve current active chat (only if it is a DIFFERENT chat from targetId)
+      const preservedChats = baseChats.map(c => {
+        if (c.id === currentActiveId && c.id !== targetId) {
+          return {
+            ...c,
+            receivedMessage,
+            userIntent,
+            language: outputLang,
+            userSelectedLangManually,
+            regionalVibe,
+            textStyle,
+            tone: replyVibe,
+            userFeeling,
+            hasGenerated,
+            smartReplies: Array.isArray(smartReplies) ? [...smartReplies] : [],
+            psychologyInsight,
+            conversationHistory: Array.isArray(conversationHistory) ? [...conversationHistory] : [],
+            selectedSentReply,
+            isContinuingChat,
+            nextIncomingMessage,
+            nextUserIntent,
+            inputMode,
+            screenshotImage,
+            screenshotMime,
+            detectedContext
+          };
+        }
+        return c;
+      });
+
+      const targetHistory = existingTarget
+        ? [...(Array.isArray(existingTarget.conversationHistory) ? existingTarget.conversationHistory : []), ...additions]
+        : additions;
+
+      const targetChatObj = {
+        id: targetId,
         name: newChatName,
+        personaTag: 'First DM',
         tone: '',
         regionalVibe: 'all_india',
         language: nextLang,
         textStyle: 'clean',
+        userFeeling: existingTarget?.userFeeling || 'chill',
         receivedMessage: '',
         userIntent: '',
         inputMode: 'text',
         screenshotImage: null,
         screenshotMime: 'image/png',
         detectedContext: null,
-        conversationHistory: additions,
+        conversationHistory: targetHistory,
         selectedSentReply: sentText.trim(),
         isContinuingChat: true,
         nextIncomingMessage: '',
@@ -538,62 +656,21 @@ export default function AssistantTool({ onCopied }) {
         hasGenerated: false
       };
 
-      const updatedChats = [
-        ...baseChats.map(c => c.id === currentActiveId ? {
-          ...c,
-          receivedMessage,
-          userIntent,
-          language: outputLang,
-          regionalVibe,
-          textStyle,
-          tone: replyVibe,
-          hasGenerated,
-          smartReplies,
-          psychologyInsight,
-          conversationHistory,
-          selectedSentReply,
-          isContinuingChat,
-          nextIncomingMessage,
-          nextUserIntent,
-          inputMode,
-          screenshotImage,
-          screenshotMime,
-          detectedContext
-        } : c),
-        newChat
-      ];
+      const updatedChats = existingTarget
+        ? preservedChats.map(c => (c.id === targetId ? targetChatObj : c))
+        : [...preservedChats, targetChatObj];
 
-      updateChatsState(updatedChats, newId);
-      setActiveChatId(newId);
-      setReceivedMessage('');
-      setUserIntent('');
-      setOutputLang(nextLang);
-      setRegionalVibe('all_india');
-      setTextStyle('clean');
-      setReplyVibe('');
-      setBasisError(false);
-      setHasGenerated(false);
-      setSmartReplies([]);
-      setPsychologyInsight(null);
-      setConversationHistory(additions);
-      setSelectedSentReply(sentText.trim());
-      setIsContinuingChat(true);
-      setNextIncomingMessage('');
-      setNextUserIntent('');
-      setInputMode('text');
-      setScreenshotImage(null);
-      setDetectedContext(null);
-      setDecodedExplanation(null);
-      setEditingChatId(null);
+      updateChatsState(updatedChats, targetId);
+      applyChatFields(targetChatObj);
       setShowChatsBar(true);
       setFeatureMode('chat');
 
       if (workspaceReadyRef.current && !privateModeRef.current) {
-        saveWorkspaceChatsApi({ activeChatId: newId, chats: updatedChats });
+        saveWorkspaceChatsApi({ activeChatId: targetId, chats: updatedChats });
       }
 
       if (onCopied) {
-        onCopied(`Nayi "${newChatName}" chat ban gayi! Ab unka reply aane par yahan paste karein 💬`);
+        onCopied(`"${newChatName}" ke naam se alag chat ready hai! Ab unka reply aane par yahan paste karein 💬`);
       }
 
       const toolEl = document.getElementById('assistant-tool');
@@ -1793,6 +1870,7 @@ export default function AssistantTool({ onCopied }) {
             triggerToast={onCopied}
             onOpenStoryCard={setStoryCardData}
             onContinueInChat={handleContinueInChatFromTool}
+            onSyncFirstDmChat={handleUpsertFirstDmChat}
             privateMode={privateMode}
           />
         </div>
