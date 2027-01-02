@@ -211,12 +211,12 @@ export default function AssistantTool({ onCopied }) {
   const [textStyle, setTextStyle] = useState(activeChat.textStyle || 'natural_slang');
   const [replyVibe, setReplyVibe] = useState(activeChat.tone || '');
   const [userFeeling, setUserFeeling] = useState('chill');
-  const [isReadingMind, setIsReadingMind] = useState(false);
+  const [readingMindChatId, setReadingMindChatId] = useState(null);
   const [basisError, setBasisError] = useState(false);
 
   // Generation & Results state
   const [hasGenerated, setHasGenerated] = useState(Boolean(activeChat.hasGenerated));
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [generatingChatId, setGeneratingChatId] = useState(null);
   const [smartReplies, setSmartReplies] = useState(activeChat.smartReplies || []);
   const [psychologyInsight, setPsychologyInsight] = useState(activeChat.psychologyInsight || null);
   const [copiedIndex, setCopiedIndex] = useState(null);
@@ -245,7 +245,11 @@ export default function AssistantTool({ onCopied }) {
 
   // Message Decoder & Breakdown state (English understanding assistant)
   const [decodedExplanation, setDecodedExplanation] = useState(null);
-  const [isDecoding, setIsDecoding] = useState(false);
+  const [decodingChatId, setDecodingChatId] = useState(null);
+
+  const isGenerating = generatingChatId === activeChatId;
+  const isReadingMind = readingMindChatId === activeChatId;
+  const isDecoding = decodingChatId === activeChatId;
 
   // 1-Tap Reply Tweaks & Shareable Story Card state
   const [tweakingState, setTweakingState] = useState({});
@@ -505,14 +509,16 @@ export default function AssistantTool({ onCopied }) {
     setUserIntent(target.userIntent || '');
     setOutputLang(target.language || 'hi_latn');
     setUserSelectedLangManually(Boolean(target.userSelectedLangManually));
-    setRegionalVibe(target.regionalVibe || 'delhi');
-    setTextStyle(target.textStyle || 'natural_slang');
+    setDetectedInputLang(target.language || 'hi_latn');
+    setRegionalVibe(target.regionalVibe || 'all_india');
+    setTextStyle(target.textStyle || 'clean');
     setReplyVibe(target.tone || '');
+    setUserFeeling(target.userFeeling || 'chill');
     setBasisError(false);
     setHasGenerated(Boolean(target.hasGenerated));
-    setSmartReplies(target.smartReplies || []);
+    setSmartReplies(Array.isArray(target.smartReplies) ? [...target.smartReplies] : []);
     setPsychologyInsight(target.psychologyInsight || null);
-    setConversationHistory(target.conversationHistory || []);
+    setConversationHistory(Array.isArray(target.conversationHistory) ? [...target.conversationHistory] : []);
     setSelectedSentReply(target.selectedSentReply || '');
     setIsContinuingChat(Boolean(target.isContinuingChat));
     setNextIncomingMessage(target.nextIncomingMessage || '');
@@ -521,44 +527,66 @@ export default function AssistantTool({ onCopied }) {
     setScreenshotImage(target.screenshotImage || null);
     setScreenshotMime(target.screenshotMime || 'image/png');
     setDetectedContext(target.detectedContext || null);
+    setDecodedExplanation(null);
+    setTweakingState({});
+    setVariationOffset(0);
+    setCopiedIndex(null);
     setEditingChatId(null);
   };
 
-  // Persist current active chat fields into state & Backend Database synchronously (React 19 safe)
-  const syncCurrentChatState = (overrides = {}) => {
-    const nextActiveId = activeChatIdRef.current || activeChatId;
+  // Update a specific chat tab by ID without ever leaking into another active chat tab
+  const patchChatById = (targetId, patch = {}) => {
+    if (!targetId) return;
     const baseChats = Array.isArray(chatsRef.current) && chatsRef.current.length > 0 ? chatsRef.current : chats;
-    const updatedChats = baseChats.map(c => {
-      if (c.id === nextActiveId) {
-        return {
-          ...c,
-          receivedMessage,
-          userIntent,
-          language: outputLang,
-          regionalVibe,
-          textStyle,
-          tone: replyVibe,
-          hasGenerated,
-          smartReplies,
-          psychologyInsight,
-          conversationHistory,
-          selectedSentReply,
-          isContinuingChat,
-          nextIncomingMessage,
-          nextUserIntent,
-          inputMode,
-          detectedContext,
-          ...overrides
-        };
-      }
-      return c;
-    });
+    const updatedChats = baseChats.map(c => (c.id === targetId ? { ...c, ...patch } : c));
+    const currentActiveId = activeChatIdRef.current || activeChatId;
 
-    updateChatsState(updatedChats, nextActiveId);
+    updateChatsState(updatedChats, currentActiveId);
 
     if (workspaceReadyRef.current && !privateModeRef.current) {
-      saveWorkspaceChatsApi({ activeChatId: nextActiveId, chats: updatedChats });
+      saveWorkspaceChatsApi({ activeChatId: currentActiveId, chats: updatedChats });
     }
+  };
+
+  // Apply an async API result strictly to the chat tab that initiated the request
+  const applyAsyncChatResult = (requestChatId, patch = {}, applyLiveUi = null) => {
+    patchChatById(requestChatId, patch);
+    if ((activeChatIdRef.current || activeChatId) === requestChatId && typeof applyLiveUi === 'function') {
+      applyLiveUi();
+    }
+  };
+
+  // Persist current active chat fields into state & Backend Database synchronously (React 19 safe)
+  const syncCurrentChatState = (overrides = {}, explicitTargetChatId = null) => {
+    const currentRefId = activeChatIdRef.current || activeChatId;
+    // Never overwrite a newly switched tab with stale closure state from a previous render
+    if (!explicitTargetChatId && currentRefId !== activeChatId) {
+      return;
+    }
+    const targetId = explicitTargetChatId || currentRefId;
+    patchChatById(targetId, {
+      receivedMessage,
+      userIntent,
+      language: outputLang,
+      userSelectedLangManually,
+      regionalVibe,
+      textStyle,
+      tone: replyVibe,
+      userFeeling,
+      hasGenerated,
+      smartReplies,
+      psychologyInsight,
+      conversationHistory,
+      selectedSentReply,
+      isContinuingChat,
+      nextIncomingMessage,
+      nextUserIntent,
+      inputMode,
+      screenshotImage,
+      screenshotMime,
+      detectedContext,
+      ...overrides
+    });
   };
 
   const handleTogglePrivateMode = () => {
@@ -618,7 +646,8 @@ export default function AssistantTool({ onCopied }) {
 
   // Switch between person tabs
   const handleSwitchChat = (targetChatId) => {
-    if (targetChatId === activeChatId) return;
+    const currentActiveId = activeChatIdRef.current || activeChatId;
+    if (!targetChatId || targetChatId === currentActiveId) return;
 
     const currentSnapshot = {
       receivedMessage,
@@ -628,10 +657,11 @@ export default function AssistantTool({ onCopied }) {
       regionalVibe,
       textStyle,
       tone: replyVibe,
+      userFeeling,
       hasGenerated,
-      smartReplies,
+      smartReplies: Array.isArray(smartReplies) ? [...smartReplies] : [],
       psychologyInsight,
-      conversationHistory,
+      conversationHistory: Array.isArray(conversationHistory) ? [...conversationHistory] : [],
       selectedSentReply,
       isContinuingChat,
       nextIncomingMessage,
@@ -643,7 +673,7 @@ export default function AssistantTool({ onCopied }) {
     };
 
     const baseChats = Array.isArray(chatsRef.current) && chatsRef.current.length > 0 ? chatsRef.current : chats;
-    const updatedChats = baseChats.map(c => c.id === activeChatId ? { ...c, ...currentSnapshot } : c);
+    const updatedChats = baseChats.map(c => c.id === currentActiveId ? { ...c, ...currentSnapshot } : c);
     updateChatsState(updatedChats, targetChatId);
     if (workspaceReadyRef.current && !privateModeRef.current) {
       saveWorkspaceChatsApi({ activeChatId: targetChatId, chats: updatedChats });
@@ -655,30 +685,30 @@ export default function AssistantTool({ onCopied }) {
 
   // Add new person chat tab
   const handleAddNewChat = (presetTone = 'flirty') => {
+    const currentActiveId = activeChatIdRef.current || activeChatId;
     const newId = 'chat_' + Date.now();
-    let name = `Person ${chats.length + 1}`;
-    let tone = presetTone;
-    let regVibe = 'delhi';
+    const baseChats = Array.isArray(chatsRef.current) && chatsRef.current.length > 0 ? chatsRef.current : chats;
+    let name = `Person ${baseChats.length + 1}`;
+    let regVibe = 'all_india';
     let lang = 'hi_latn';
 
     if (presetTone === 'flirty') {
-      name = `Crush ${chats.length + 1}`;
+      name = `Crush ${baseChats.length + 1}`;
     } else if (presetTone === 'professional') {
-      name = `Client ${chats.length + 1}`;
+      name = `Client ${baseChats.length + 1}`;
       lang = 'en';
-      regVibe = 'all_india';
     } else if (presetTone === 'funny') {
-      name = `Friend ${chats.length + 1}`;
-      regVibe = 'mumbai';
+      name = `Friend ${baseChats.length + 1}`;
     }
 
     const newChat = {
       id: newId,
       name,
-      tone,
+      tone: '',
       regionalVibe: regVibe,
       language: lang,
-      textStyle: 'natural_slang',
+      textStyle: 'clean',
+      userFeeling: 'chill',
       receivedMessage: '',
       userIntent: '',
       inputMode: 'text',
@@ -696,19 +726,21 @@ export default function AssistantTool({ onCopied }) {
     };
 
     // Save current active chat first
-    const baseChats = Array.isArray(chatsRef.current) && chatsRef.current.length > 0 ? chatsRef.current : chats;
     const updatedChats = [
-      ...baseChats.map(c => c.id === activeChatId ? {
+      ...baseChats.map(c => c.id === currentActiveId ? {
         ...c,
         receivedMessage,
         userIntent,
         language: outputLang,
+        userSelectedLangManually,
         regionalVibe,
         textStyle,
         tone: replyVibe,
+        userFeeling,
         hasGenerated,
-        smartReplies,
-        conversationHistory,
+        smartReplies: Array.isArray(smartReplies) ? [...smartReplies] : [],
+        psychologyInsight,
+        conversationHistory: Array.isArray(conversationHistory) ? [...conversationHistory] : [],
         selectedSentReply,
         isContinuingChat,
         nextIncomingMessage,
@@ -726,43 +758,25 @@ export default function AssistantTool({ onCopied }) {
       saveWorkspaceChatsApi({ activeChatId: newId, chats: updatedChats });
     }
 
-    // Switch to new person
-    activeChatIdRef.current = newId;
-    setActiveChatId(newId);
-    setReceivedMessage('');
-    setUserIntent('');
-    setOutputLang(lang);
-    setRegionalVibe(regVibe);
-    setTextStyle('natural_slang');
-    setReplyVibe('');
-    setBasisError(false);
-    setHasGenerated(false);
-    setSmartReplies([]);
-    setPsychologyInsight(null);
-    setConversationHistory([]);
-    setSelectedSentReply('');
-    setIsContinuingChat(false);
-    setNextIncomingMessage('');
-    setNextUserIntent('');
-    setInputMode('text');
-    setScreenshotImage(null);
-    setDetectedContext(null);
+    // Switch cleanly to new person
+    applyChatFields(newChat);
   };
 
   // Delete chat tab
   const handleDeleteChat = (e, chatIdToDelete) => {
     e.stopPropagation();
-    if (chats.length <= 1) return;
-
     const baseChats = Array.isArray(chatsRef.current) && chatsRef.current.length > 0 ? chatsRef.current : chats;
+    if (baseChats.length <= 1) return;
+
+    const currentActiveId = activeChatIdRef.current || activeChatId;
     const filtered = baseChats.filter(c => c.id !== chatIdToDelete);
-    const nextActiveId = activeChatId === chatIdToDelete ? filtered[0].id : activeChatId;
+    const nextActiveId = currentActiveId === chatIdToDelete ? filtered[0].id : currentActiveId;
     updateChatsState(filtered, nextActiveId);
     if (workspaceReadyRef.current && !privateModeRef.current) {
       saveWorkspaceChatsApi({ activeChatId: nextActiveId, chats: filtered });
     }
 
-    if (activeChatId === chatIdToDelete) {
+    if (currentActiveId === chatIdToDelete) {
       applyChatFields(filtered[0]);
     }
   };
@@ -777,11 +791,12 @@ export default function AssistantTool({ onCopied }) {
   const handleSaveRename = (chatId) => {
     if (editingNameValue && editingNameValue.trim()) {
       const newName = editingNameValue.trim();
+      const currentActiveId = activeChatIdRef.current || activeChatId;
       const baseChats = Array.isArray(chatsRef.current) && chatsRef.current.length > 0 ? chatsRef.current : chats;
       const updated = baseChats.map(c => c.id === chatId ? { ...c, name: newName } : c);
-      updateChatsState(updated, activeChatId);
+      updateChatsState(updated, currentActiveId);
       if (workspaceReadyRef.current && !privateModeRef.current) {
-        saveWorkspaceChatsApi({ activeChatId, chats: updated });
+        saveWorkspaceChatsApi({ activeChatId: currentActiveId, chats: updated });
       }
     }
     setEditingChatId(null);
@@ -953,7 +968,8 @@ export default function AssistantTool({ onCopied }) {
     }
     setBasisError(false);
 
-    setIsGenerating(true);
+    const requestChatId = activeChatIdRef.current || activeChatId;
+    setGeneratingChatId(requestChatId);
     try {
       const result = await fetchRepliesFromScreenshot({
         imageBase64: screenshotImage,
@@ -973,23 +989,28 @@ export default function AssistantTool({ onCopied }) {
       };
       const nextReplies = result.replies || [];
       const nextInsight = result.psychologyInsight || null;
-      setDetectedContext(detectedCtx);
-      setReceivedMessage(result.detectedIncomingMessage);
-      setSmartReplies(nextReplies);
-      setPsychologyInsight(nextInsight);
-      setHasGenerated(true);
-      syncCurrentChatState({
-        detectedContext: detectedCtx,
-        receivedMessage: result.detectedIncomingMessage,
-        smartReplies: nextReplies,
-        psychologyInsight: nextInsight,
-        hasGenerated: true
-      });
+      applyAsyncChatResult(
+        requestChatId,
+        {
+          detectedContext: detectedCtx,
+          receivedMessage: result.detectedIncomingMessage,
+          smartReplies: nextReplies,
+          psychologyInsight: nextInsight,
+          hasGenerated: true
+        },
+        () => {
+          setDetectedContext(detectedCtx);
+          setReceivedMessage(result.detectedIncomingMessage);
+          setSmartReplies(nextReplies);
+          setPsychologyInsight(nextInsight);
+          setHasGenerated(true);
+        }
+      );
     } catch (err) {
       console.error('Screenshot analysis failed:', err);
       if (onCopied) onCopied('Failed to analyze screenshot. Please try again.');
     } finally {
-      setIsGenerating(false);
+      setGeneratingChatId(prev => (prev === requestChatId ? null : prev));
     }
   };
 
@@ -1013,7 +1034,8 @@ export default function AssistantTool({ onCopied }) {
 
     if (!textToUse || !activeBasis) return;
 
-    setIsGenerating(true);
+    const requestChatId = activeChatIdRef.current || activeChatId;
+    setGeneratingChatId(requestChatId);
     try {
       const replies = await fetchSmartReplies({
         incomingMessage: textToUse,
@@ -1026,10 +1048,21 @@ export default function AssistantTool({ onCopied }) {
         textStyle: overrides.textStyle || textStyle,
         userFeeling
       });
-      setSmartReplies(replies);
-      if (replies?.psychologyInsight) {
-        setPsychologyInsight(replies.psychologyInsight);
-      }
+      const nextInsight = replies?.psychologyInsight || null;
+      applyAsyncChatResult(
+        requestChatId,
+        {
+          smartReplies: replies,
+          ...(nextInsight ? { psychologyInsight: nextInsight } : {}),
+          hasGenerated: true
+        },
+        () => {
+          setSmartReplies(replies);
+          if (nextInsight) {
+            setPsychologyInsight(nextInsight);
+          }
+        }
+      );
       refreshCreditsFromBackend?.();
     } catch (err) {
       console.error(err);
@@ -1037,7 +1070,7 @@ export default function AssistantTool({ onCopied }) {
         openLimitModal?.();
       }
     } finally {
-      setIsGenerating(false);
+      setGeneratingChatId(prev => (prev === requestChatId ? null : prev));
     }
   };
 
@@ -1067,18 +1100,21 @@ export default function AssistantTool({ onCopied }) {
       return;
     }
 
-    setIsDecoding(true);
+    const requestChatId = activeChatIdRef.current || activeChatId;
+    setDecodingChatId(requestChatId);
     try {
       const data = await explainIncomingMessageApi({
         incomingMessage: textToDecode,
         tone: replyVibe
       });
-      setDecodedExplanation(data);
+      if ((activeChatIdRef.current || activeChatId) === requestChatId) {
+        setDecodedExplanation(data);
+      }
     } catch (err) {
       console.error(err);
       if (onCopied) onCopied('Could not decode message right now.');
     } finally {
-      setIsDecoding(false);
+      setDecodingChatId(prev => (prev === requestChatId ? null : prev));
     }
   };
 
@@ -1138,8 +1174,9 @@ export default function AssistantTool({ onCopied }) {
 
     const textToUse = cleanReceived || cleanIntent;
     const lang = outputLang || 'en';
+    const requestChatId = activeChatIdRef.current || activeChatId;
 
-    setIsGenerating(true);
+    setGeneratingChatId(requestChatId);
 
     try {
       const replies = await fetchSmartReplies({
@@ -1158,17 +1195,24 @@ export default function AssistantTool({ onCopied }) {
       const finalReplies = offset > 0 && replies.length > 0
         ? [...replies.slice(offset % replies.length), ...replies.slice(0, offset % replies.length)]
         : replies;
-      setSmartReplies(finalReplies);
-      setPsychologyInsight(nextInsight);
-      syncCurrentChatState({
-        userIntent: cleanIntent,
-        smartReplies: finalReplies,
-        psychologyInsight: nextInsight,
-        hasGenerated: true
-      });
 
-      setVariationOffset(offset);
-      setHasGenerated(true);
+      applyAsyncChatResult(
+        requestChatId,
+        {
+          receivedMessage: cleanReceived,
+          userIntent: cleanIntent,
+          smartReplies: finalReplies,
+          psychologyInsight: nextInsight,
+          hasGenerated: true
+        },
+        () => {
+          setSmartReplies(finalReplies);
+          setPsychologyInsight(nextInsight);
+          setVariationOffset(offset);
+          setHasGenerated(true);
+        }
+      );
+
       refreshCreditsFromBackend?.();
     } catch (err) {
       console.error(err);
@@ -1179,7 +1223,7 @@ export default function AssistantTool({ onCopied }) {
         if (onCopied) onCopied(err.message || 'Failed to generate replies. Please try again.');
       }
     } finally {
-      setIsGenerating(false);
+      setGeneratingChatId(prev => (prev === requestChatId ? null : prev));
     }
   };
 
@@ -1242,14 +1286,16 @@ export default function AssistantTool({ onCopied }) {
 
     const textToUse = cleanIncoming || cleanIntent;
     const lang = outputLang || 'en';
+    const requestChatId = activeChatIdRef.current || activeChatId;
+    const requestHistory = Array.isArray(conversationHistory) ? [...conversationHistory] : [];
 
-    setIsGenerating(true);
+    setGeneratingChatId(requestChatId);
 
     try {
       const replies = await fetchSmartReplies({
         incomingMessage: textToUse,
         userIntent: cleanIntent,
-        conversationHistory,
+        conversationHistory: requestHistory,
         tone: replyVibe,
         platform: 'whatsapp',
         language: lang,
@@ -1262,18 +1308,24 @@ export default function AssistantTool({ onCopied }) {
       const finalReplies = offset > 0 && replies.length > 0
         ? [...replies.slice(offset % replies.length), ...replies.slice(0, offset % replies.length)]
         : replies;
-      setSmartReplies(finalReplies);
-      setPsychologyInsight(nextInsight);
-      syncCurrentChatState({
-        nextIncomingMessage: cleanIncoming,
-        nextUserIntent: cleanIntent,
-        smartReplies: finalReplies,
-        psychologyInsight: nextInsight,
-        hasGenerated: true
-      });
 
-      setVariationOffset(offset);
-      setHasGenerated(true);
+      applyAsyncChatResult(
+        requestChatId,
+        {
+          nextIncomingMessage: cleanIncoming,
+          nextUserIntent: cleanIntent,
+          smartReplies: finalReplies,
+          psychologyInsight: nextInsight,
+          hasGenerated: true
+        },
+        () => {
+          setSmartReplies(finalReplies);
+          setPsychologyInsight(nextInsight);
+          setVariationOffset(offset);
+          setHasGenerated(true);
+        }
+      );
+
       refreshCreditsFromBackend?.();
     } catch (err) {
       console.error(err);
@@ -1284,7 +1336,7 @@ export default function AssistantTool({ onCopied }) {
         if (onCopied) onCopied(err.message || 'Failed to generate next reply.');
       }
     } finally {
-      setIsGenerating(false);
+      setGeneratingChatId(prev => (prev === requestChatId ? null : prev));
     }
   };
 
@@ -1302,8 +1354,9 @@ export default function AssistantTool({ onCopied }) {
       return;
     }
 
-    const relGuess = activeChat?.id?.includes('work') ? 'work' : activeChat?.id?.includes('friend') ? 'friend' : 'crush';
-    setIsReadingMind(true);
+    const requestChatId = activeChatIdRef.current || activeChatId;
+    const relGuess = requestChatId.includes('work') ? 'work' : requestChatId.includes('friend') ? 'friend' : 'crush';
+    setReadingMindChatId(requestChatId);
     try {
       const data = await analyzePsychologyApi({
         messagesText: combinedText,
@@ -1324,14 +1377,17 @@ export default function AssistantTool({ onCopied }) {
         whatToSayNext: Array.isArray(data.whatToSayIdeas) ? data.whatToSayIdeas.slice(0, 3) : [],
         bestPickIndex: 0
       };
-      setPsychologyInsight(compactInsight);
-      syncCurrentChatState({ psychologyInsight: compactInsight });
+      applyAsyncChatResult(
+        requestChatId,
+        { psychologyInsight: compactInsight },
+        () => setPsychologyInsight(compactInsight)
+      );
       refreshCreditsFromBackend?.();
     } catch (err) {
       if (err?.limitReached) openLimitModal?.();
       if (onCopied) onCopied(err.message || 'Mind scan could not complete right now.');
     } finally {
-      setIsReadingMind(false);
+      setReadingMindChatId(prev => (prev === requestChatId ? null : prev));
     }
   };
 
@@ -1401,6 +1457,7 @@ export default function AssistantTool({ onCopied }) {
     const target = smartReplies[index];
     if (!target) return;
 
+    const requestChatId = activeChatIdRef.current || activeChatId;
     const activeIncoming = isContinuingChat ? nextIncomingMessage.trim() : receivedMessage.trim();
     setTweakingState(prev => ({ ...prev, [index]: tweakType }));
     try {
@@ -1415,21 +1472,25 @@ export default function AssistantTool({ onCopied }) {
       });
 
       if (tweaked?.text) {
-        setSmartReplies(prev =>
-          prev.map((item, idx) => {
-            if (idx !== index) return item;
-            return {
-              ...item,
-              originalBackup: item.originalBackup || {
-                text: item.text,
-                tag: item.tag,
-                meaning: item.meaning
-              },
-              text: tweaked.text,
-              tag: tweaked.tag || item.tag,
-              meaning: tweaked.meaning || item.meaning
-            };
-          })
+        const updatedReplies = smartReplies.map((item, idx) => {
+          if (idx !== index) return item;
+          return {
+            ...item,
+            originalBackup: item.originalBackup || {
+              text: item.text,
+              tag: item.tag,
+              meaning: item.meaning
+            },
+            text: tweaked.text,
+            tag: tweaked.tag || item.tag,
+            meaning: tweaked.meaning || item.meaning
+          };
+        });
+
+        applyAsyncChatResult(
+          requestChatId,
+          { smartReplies: updatedReplies },
+          () => setSmartReplies(updatedReplies)
         );
         if (onCopied) onCopied(`Updated: ${tweaked.tag || 'Tweaked'} ✨`);
       }
@@ -1437,7 +1498,9 @@ export default function AssistantTool({ onCopied }) {
       console.warn('Tweak error:', err);
       if (onCopied) onCopied('Could not tweak reply right now.');
     } finally {
-      setTweakingState(prev => ({ ...prev, [index]: null }));
+      if ((activeChatIdRef.current || activeChatId) === requestChatId) {
+        setTweakingState(prev => ({ ...prev, [index]: null }));
+      }
     }
   };
 
@@ -1819,7 +1882,7 @@ export default function AssistantTool({ onCopied }) {
           )}
 
           {/* Active Conversations (Collapsible Multi-Person Mode) */}
-          {(showChatsBar || isContinuingChat) && (
+          {(showChatsBar || isContinuingChat || chats.some(c => c.isContinuingChat || (c.conversationHistory && c.conversationHistory.length > 0))) && (
           <div className="active-chats-bar-wrapper" style={{
             marginBottom: '16px',
             padding: '12px 14px',
@@ -2703,7 +2766,7 @@ export default function AssistantTool({ onCopied }) {
                 <div className="thread-title-group">
                   <MessageSquare size={16} color="#818CF8" />
                   <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#FFFFFF' }}>
-                    Conversation History (Chat Flow)
+                    {activeChat?.name ? `${activeChat.name} — Chat Flow` : 'Conversation History (Chat Flow)'}
                   </span>
                 </div>
                 <button
